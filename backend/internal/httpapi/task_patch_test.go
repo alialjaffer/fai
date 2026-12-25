@@ -97,3 +97,38 @@ func TestTaskPartialPatchAndRestore(t *testing.T) {
 		t.Errorf("restored task not readable: %v", err)
 	}
 }
+
+func TestTaskPatchEmptyDueDateClearsDate(t *testing.T) {
+	t.Parallel()
+	st, err := lite.New(filepath.Join(t.TempDir(), "fai.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+
+	server := httptest.NewServer(NewRouter(&Server{Store: st}))
+	defer server.Close()
+
+	res := postJSON(t, server.URL+"/api/tasks", `{"board_id":1,"column_id":1,"title":"Dated","priority":"medium","due_date":"2026-01-02","kind":"task"}`)
+	defer res.Body.Close()
+	if res.StatusCode != http.StatusCreated {
+		t.Fatalf("create = %d", res.StatusCode)
+	}
+	var task store.Task
+	if err := json.NewDecoder(res.Body).Decode(&task); err != nil {
+		t.Fatal(err)
+	}
+
+	res = patchJSON(t, server.URL+"/api/tasks/"+strconv.FormatInt(task.ID, 10), `{"due_date":""}`)
+	defer res.Body.Close()
+	if res.StatusCode != http.StatusOK {
+		t.Fatalf("clear due date with empty string = %d", res.StatusCode)
+	}
+	var patched store.Task
+	if err := json.NewDecoder(res.Body).Decode(&patched); err != nil {
+		t.Fatal(err)
+	}
+	if patched.DueDate != nil {
+		t.Errorf("due date = %q, want none", *patched.DueDate)
+	}
+}

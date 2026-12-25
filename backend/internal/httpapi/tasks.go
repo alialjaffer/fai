@@ -267,7 +267,9 @@ func (s *Server) updateTask(w http.ResponseWriter, r *http.Request) {
 				writeError(w, http.StatusBadRequest, "due_date must be a date string or null")
 				return
 			}
-			patch.DueDate = &due
+			if due != "" {
+				patch.DueDate = &due
+			}
 		}
 	}
 	change, err := decodeRepeat(body.Repeat)
