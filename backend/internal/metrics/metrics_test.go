@@ -6,7 +6,6 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/prometheus/client_golang/prometheus/testutil"
@@ -15,22 +14,22 @@ import (
 )
 
 type fakeSource struct {
-	tasks       []store.Task
-	notes       []store.Note
-	reminders   []store.Reminder
+	tasks       []store.TaskMetricCount
+	notes       int64
+	pending     int64
 	completions []store.DayCount
 }
 
-func (f fakeSource) ListTasks(context.Context, store.ListTasksParams) ([]store.Task, error) {
+func (f fakeSource) CountTasksForMetrics(context.Context, string) ([]store.TaskMetricCount, error) {
 	return f.tasks, nil
 }
 
-func (f fakeSource) ListNotes(context.Context, *int64) ([]store.Note, error) {
+func (f fakeSource) CountNotes(context.Context, *int64) (int64, error) {
 	return f.notes, nil
 }
 
-func (f fakeSource) ListReminders(context.Context, *int64) ([]store.Reminder, error) {
-	return f.reminders, nil
+func (f fakeSource) CountPendingReminders(context.Context) (int64, error) {
+	return f.pending, nil
 }
 
 func (f fakeSource) CompletionsByDay(context.Context, string, string) ([]store.DayCount, error) {
@@ -38,17 +37,14 @@ func (f fakeSource) CompletionsByDay(context.Context, string, string) ([]store.D
 }
 
 func TestBusinessMetrics(t *testing.T) {
-	now := time.Now()
-	due := now.AddDate(0, 0, -1).Format("2006-01-02")
-	done := now.Add(-time.Hour)
 	m := New(fakeSource{
-		tasks: []store.Task{
-			{Priority: "high", DueDate: &due},
-			{Priority: "low"},
-			{Priority: "low", CompletedAt: &done},
+		tasks: []store.TaskMetricCount{
+			{Priority: "high", Overdue: true, Count: 1},
+			{Priority: "low", Count: 1},
+			{Completed: true, Priority: "low", Count: 1},
 		},
-		notes:     []store.Note{{}, {}},
-		reminders: []store.Reminder{{}, {CompletedAt: &done}},
+		notes:   2,
+		pending: 1,
 		completions: []store.DayCount{
 			{Count: 2}, {Count: 1},
 		},

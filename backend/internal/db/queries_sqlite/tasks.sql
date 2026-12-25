@@ -108,3 +108,10 @@ SELECT sqlc.arg(new_task_id), tt.tag_id FROM task_tags tt WHERE tt.task_id = sql
 
 -- name: ClearTaskRepeat :exec
 UPDATE tasks SET repeat_freq = NULL, repeat_interval = NULL, repeat_anchor = NULL, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?;
+
+-- name: CountTasksForMetrics :many
+SELECT CAST(completed_at IS NOT NULL AS INTEGER) AS completed, priority,
+       CAST(completed_at IS NULL AND due_date IS NOT NULL AND due_date < CAST(sqlc.arg(today) AS TEXT) AS INTEGER) AS overdue,
+       count(*) AS count
+FROM tasks WHERE archived = 0
+GROUP BY 1, 2, 3;

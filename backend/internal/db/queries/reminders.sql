@@ -39,3 +39,6 @@ RETURNING id, title, remind_at, task_id, sent, created_at, workspace_id, complet
 -- name: AdvanceReminder :one
 UPDATE reminders SET remind_at = $2, sent = false, completed_at = NULL WHERE id = $1
 RETURNING id, title, remind_at, task_id, sent, created_at, workspace_id, completed_at, repeat_freq, repeat_interval, repeat_anchor;
+
+-- name: CountPendingReminders :one
+SELECT count(*) FROM reminders WHERE completed_at IS NULL;

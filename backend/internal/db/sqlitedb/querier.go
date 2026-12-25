@@ -17,6 +17,8 @@ type Querier interface {
 	CompleteReminder(ctx context.Context, id int64) (Reminder, error)
 	CompletionsByDay(ctx context.Context, arg CompletionsByDayParams) ([]CompletionsByDayRow, error)
 	CopyTaskTags(ctx context.Context, arg CopyTaskTagsParams) error
+	CountPendingReminders(ctx context.Context) (int64, error)
+	CountTasksForMetrics(ctx context.Context, today string) ([]CountTasksForMetricsRow, error)
 	CreateAttachment(ctx context.Context, arg CreateAttachmentParams) (Attachment, error)
 	CreateBoard(ctx context.Context, arg CreateBoardParams) (Board, error)
 	CreateChatMessage(ctx context.Context, arg CreateChatMessageParams) (ChatMessage, error)

@@ -241,6 +241,13 @@ type DayCount struct {
 	Count int64  `json:"count"`
 }
 
+type TaskMetricCount struct {
+	Completed bool
+	Priority  string
+	Overdue   bool
+	Count     int64
+}
+
 type DaySeconds struct {
 	Date    string `json:"date"`
 	Seconds int64  `json:"seconds"`

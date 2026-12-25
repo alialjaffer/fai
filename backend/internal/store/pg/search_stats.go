@@ -79,3 +79,23 @@ func (s *Store) TimeByDay(ctx context.Context, from, to string) ([]store.DaySeco
 	}
 	return out, nil
 }
+
+func (s *Store) CountTasksForMetrics(ctx context.Context, today string) ([]store.TaskMetricCount, error) {
+	date, err := ptrToDate(&today)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := s.q.CountTasksForMetrics(ctx, date)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]store.TaskMetricCount, len(rows))
+	for i, r := range rows {
+		out[i] = store.TaskMetricCount{Completed: r.Completed, Priority: r.Priority, Overdue: r.Overdue, Count: r.Count}
+	}
+	return out, nil
+}
+
+func (s *Store) CountPendingReminders(ctx context.Context) (int64, error) {
+	return s.q.CountPendingReminders(ctx)
+}

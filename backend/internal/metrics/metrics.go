@@ -20,9 +20,9 @@ import (
 
 // Source is the subset of the store the business gauges need.
 type Source interface {
-	ListTasks(ctx context.Context, p store.ListTasksParams) ([]store.Task, error)
-	ListNotes(ctx context.Context, workspaceID *int64) ([]store.Note, error)
-	ListReminders(ctx context.Context, workspaceID *int64) ([]store.Reminder, error)
+	CountTasksForMetrics(ctx context.Context, today string) ([]store.TaskMetricCount, error)
+	CountNotes(ctx context.Context, workspaceID *int64) (int64, error)
+	CountPendingReminders(ctx context.Context) (int64, error)
 	CompletionsByDay(ctx context.Context, from, to string) ([]store.DayCount, error)
 }
 
@@ -136,54 +136,48 @@ func (b *business) Collect(ch chan<- prometheus.Metric) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
-	tasks, err := b.src.ListTasks(ctx, store.ListTasksParams{})
-	if err != nil {
-		ch <- prometheus.MustNewConstMetric(b.scrapeFailed, prometheus.GaugeValue, 0)
-		log.Printf("metrics: listing tasks: %v", err)
-		return
-	}
-	notes, err := b.src.ListNotes(ctx, nil)
-	if err != nil {
-		ch <- prometheus.MustNewConstMetric(b.scrapeFailed, prometheus.GaugeValue, 0)
-		log.Printf("metrics: listing notes: %v", err)
-		return
-	}
-	reminders, err := b.src.ListReminders(ctx, nil)
-	if err != nil {
-		ch <- prometheus.MustNewConstMetric(b.scrapeFailed, prometheus.GaugeValue, 0)
-		log.Printf("metrics: listing reminders: %v", err)
-		return
-	}
 	now := time.Now()
-	completions, err := b.src.CompletionsByDay(ctx, now.AddDate(0, 0, -7).Format("2006-01-02"), now.Format("2006-01-02"))
+	today := now.Format("2006-01-02")
+	taskCounts, err := b.src.CountTasksForMetrics(ctx, today)
+	if err != nil {
+		ch <- prometheus.MustNewConstMetric(b.scrapeFailed, prometheus.GaugeValue, 0)
+		log.Printf("metrics: counting tasks: %v", err)
+		return
+	}
+	notes, err := b.src.CountNotes(ctx, nil)
+	if err != nil {
+		ch <- prometheus.MustNewConstMetric(b.scrapeFailed, prometheus.GaugeValue, 0)
+		log.Printf("metrics: counting notes: %v", err)
+		return
+	}
+	pending, err := b.src.CountPendingReminders(ctx)
+	if err != nil {
+		ch <- prometheus.MustNewConstMetric(b.scrapeFailed, prometheus.GaugeValue, 0)
+		log.Printf("metrics: counting reminders: %v", err)
+		return
+	}
+	completions, err := b.src.CompletionsByDay(ctx, now.AddDate(0, 0, -7).Format("2006-01-02"), today)
 	if err != nil {
 		ch <- prometheus.MustNewConstMetric(b.scrapeFailed, prometheus.GaugeValue, 0)
 		log.Printf("metrics: completions: %v", err)
 		return
 	}
 
-	today := now.Format("2006-01-02")
 	open, completed, overdue, completed7d := 0, 0, 0, 0
 	priority := map[string]int{}
-	for _, t := range tasks {
-		if t.CompletedAt != nil {
-			completed++
+	for _, c := range taskCounts {
+		if c.Completed {
+			completed += int(c.Count)
 			continue
 		}
-		open++
-		priority[t.Priority]++
-		if t.DueDate != nil && *t.DueDate < today {
-			overdue++
+		open += int(c.Count)
+		priority[c.Priority] += int(c.Count)
+		if c.Overdue {
+			overdue += int(c.Count)
 		}
 	}
 	for _, c := range completions {
 		completed7d += int(c.Count)
-	}
-	pending := 0
-	for _, r := range reminders {
-		if r.CompletedAt == nil {
-			pending++
-		}
 	}
 
 	ch <- prometheus.MustNewConstMetric(b.tasks, prometheus.GaugeValue, float64(open), "open")
@@ -193,7 +187,7 @@ func (b *business) Collect(ch chan<- prometheus.Metric) {
 		ch <- prometheus.MustNewConstMetric(b.byPriority, prometheus.GaugeValue, float64(n), p)
 	}
 	ch <- prometheus.MustNewConstMetric(b.completed7d, prometheus.GaugeValue, float64(completed7d))
-	ch <- prometheus.MustNewConstMetric(b.notes, prometheus.GaugeValue, float64(len(notes)))
+	ch <- prometheus.MustNewConstMetric(b.notes, prometheus.GaugeValue, float64(notes))
 	ch <- prometheus.MustNewConstMetric(b.reminders, prometheus.GaugeValue, float64(pending))
 	ch <- prometheus.MustNewConstMetric(b.scrapeFailed, prometheus.GaugeValue, 1)
 }

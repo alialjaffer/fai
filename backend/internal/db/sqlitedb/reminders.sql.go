@@ -63,6 +63,17 @@ func (q *Queries) CompleteReminder(ctx context.Context, id int64) (Reminder, err
 	return i, err
 }
 
+const countPendingReminders = `-- name: CountPendingReminders :one
+SELECT count(*) FROM reminders WHERE completed_at IS NULL
+`
+
+func (q *Queries) CountPendingReminders(ctx context.Context) (int64, error) {
+	row := q.db.QueryRowContext(ctx, countPendingReminders)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const createReminder = `-- name: CreateReminder :one
 INSERT INTO reminders (title, remind_at, task_id, workspace_id, repeat_freq, repeat_interval, repeat_anchor)
 VALUES (?1, ?2, CAST(?3 AS INTEGER),

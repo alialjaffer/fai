@@ -140,6 +140,8 @@ type Store interface {
 
 	// Stats
 	CompletionsByDay(ctx context.Context, from, to string) ([]DayCount, error)
+	CountTasksForMetrics(ctx context.Context, today string) ([]TaskMetricCount, error)
+	CountPendingReminders(ctx context.Context) (int64, error)
 	TimeByDay(ctx context.Context, from, to string) ([]DaySeconds, error)
 
 	// Time entries. StartTimer atomically closes whatever entry is currently

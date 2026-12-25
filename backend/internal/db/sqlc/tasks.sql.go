@@ -45,6 +45,46 @@ func (q *Queries) CopyTaskTags(ctx context.Context, arg CopyTaskTagsParams) erro
 	return err
 }
 
+const countTasksForMetrics = `-- name: CountTasksForMetrics :many
+SELECT CAST(completed_at IS NOT NULL AS boolean) AS completed, priority,
+       CAST(completed_at IS NULL AND due_date IS NOT NULL AND due_date < $1::date AS boolean) AS overdue,
+       count(*) AS count
+FROM tasks WHERE archived = false
+GROUP BY 1, 2, 3
+`
+
+type CountTasksForMetricsRow struct {
+	Completed bool   `json:"completed"`
+	Priority  string `json:"priority"`
+	Overdue   bool   `json:"overdue"`
+	Count     int64  `json:"count"`
+}
+
+func (q *Queries) CountTasksForMetrics(ctx context.Context, today pgtype.Date) ([]CountTasksForMetricsRow, error) {
+	rows, err := q.db.Query(ctx, countTasksForMetrics, today)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []CountTasksForMetricsRow
+	for rows.Next() {
+		var i CountTasksForMetricsRow
+		if err := rows.Scan(
+			&i.Completed,
+			&i.Priority,
+			&i.Overdue,
+			&i.Count,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const createNextRepeatTask = `-- name: CreateNextRepeatTask :one
 INSERT INTO tasks (board_id, column_id, workspace_id, ref_num, title, description_md, priority, due_date, position, parent_task_id, kind, repeat_freq, repeat_interval, repeat_anchor)
 SELECT src.board_id, $1, src.workspace_id, $2, src.title, src.description_md, src.priority, $3::date, $4, src.parent_task_id, src.kind, src.repeat_freq, src.repeat_interval, src.repeat_anchor
