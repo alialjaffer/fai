@@ -3,6 +3,7 @@ package httpapi
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -319,5 +320,33 @@ func TestAgentTokenEndpoints(t *testing.T) {
 		Endpoint: ts.server.URL + "/mcp", HTTPClient: httpClient, DisableStandaloneSSE: true,
 	}, nil); err == nil {
 		t.Fatal("a revoked key still connects")
+	}
+}
+
+type stopEntryFailureStore struct{ store.Store }
+
+func (stopEntryFailureStore) StopEntryForTask(context.Context, int64) (store.TaskTimeEntry, error) {
+	return store.TaskTimeEntry{}, errors.New("database is locked")
+}
+
+func TestStopTimerReportsStoreFailure(t *testing.T) {
+	t.Parallel()
+	st := testStore(t)
+	task := chatTask(t, st, "Timed", "task", nil)
+	handlers, err := auth.ParseAgentTokens("hermes:" + testAgentSecret)
+	if err != nil {
+		t.Fatal(err)
+	}
+	server := httptest.NewServer(NewRouter(&Server{Store: stopEntryFailureStore{st}, AgentTokens: handlers}))
+	t.Cleanup(server.Close)
+	session := agentTestServer{store: st, server: server}.client(t, testAgentSecret)
+
+	result := callTool(t, session, "stop_timer", map[string]any{"task": task.Ref})
+	if !result.IsError {
+		t.Fatal("stop_timer succeeded, want an error")
+	}
+	text := result.Content[0].(*mcp.TextContent).Text
+	if strings.Contains(text, "no timer is running") || !strings.Contains(text, "database is locked") {
+		t.Fatalf("stop_timer error = %q, want the store error", text)
 	}
 }
