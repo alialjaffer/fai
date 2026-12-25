@@ -285,12 +285,20 @@ func (s *Store) ListTaskReferences(ctx context.Context, taskID int64) ([]store.B
 	}
 
 	out := []store.Backlink{}
+	seen := map[string]bool{}
 	for _, tag := range tags {
 		links, err := s.scanBacklinks(ctx, taskID, tag+"-"+strconv.FormatInt(refNum, 10))
 		if err != nil {
 			return nil, err
 		}
-		out = append(out, links...)
+		for _, link := range links {
+			key := link.Kind + "/" + strconv.FormatInt(link.ID, 10)
+			if seen[key] {
+				continue
+			}
+			seen[key] = true
+			out = append(out, link)
+		}
 	}
 	return out, nil
 }
