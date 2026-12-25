@@ -350,3 +350,13 @@ func TestStopTimerReportsStoreFailure(t *testing.T) {
 		t.Fatalf("stop_timer error = %q, want the store error", text)
 	}
 }
+
+func TestCreateWorkspaceTrimsTagWhitespace(t *testing.T) {
+	t.Parallel()
+	session := newAgentTestServer(t).client(t, testAgentSecret)
+
+	ws := decodeStructured[mcpWorkspace](t, callTool(t, session, "create_workspace", map[string]any{"name": "Ops", "tag": " ops "}))
+	if ws.Tag != "OPS" {
+		t.Fatalf("stored tag = %q, want %q", ws.Tag, "OPS")
+	}
+}

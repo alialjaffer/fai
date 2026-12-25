@@ -211,10 +211,11 @@ func (s *Server) registerBoardTools(server *mcp.Server) {
 		} else if workspace != nil {
 			return nil, mcpWorkspace{}, fmt.Errorf("this key is scoped to workspace %s, so it cannot create another", workspace.Tag)
 		}
-		if !store.ValidWorkspaceTag(strings.TrimSpace(in.Tag)) {
+		tag := strings.TrimSpace(in.Tag)
+		if !store.ValidWorkspaceTag(tag) {
 			return nil, mcpWorkspace{}, fmt.Errorf("tag must be 3 or 4 letters")
 		}
-		workspace, err := s.Store.CreateWorkspace(ctx, name, in.Tag)
+		workspace, err := s.Store.CreateWorkspace(ctx, name, tag)
 		if err != nil {
 			return nil, mcpWorkspace{}, err
 		}
