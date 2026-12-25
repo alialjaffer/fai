@@ -263,8 +263,7 @@ func (s *Store) ListTaskReferences(ctx context.Context, taskID int64) ([]store.B
 
 	out := []store.Backlink{}
 	for _, tag := range tags {
-		needle := "%" + store.EscapeLike("@"+tag+"-"+strconv.FormatInt(refNum, 10)) + "%"
-		links, err := s.scanBacklinks(ctx, taskID, needle)
+		links, err := s.scanBacklinks(ctx, taskID, tag+"-"+strconv.FormatInt(refNum, 10))
 		if err != nil {
 			return nil, err
 		}
@@ -294,49 +293,54 @@ func (s *Store) workspaceTags(ctx context.Context, workspaceID int64) ([]string,
 	return tags, rows.Err()
 }
 
-func (s *Store) scanBacklinks(ctx context.Context, taskID int64, needle string) ([]store.Backlink, error) {
+func (s *Store) scanBacklinks(ctx context.Context, taskID int64, ref string) ([]store.Backlink, error) {
+	needle := "%" + store.EscapeLike("@"+ref) + "%"
 	out := []store.Backlink{}
 
 	rows, err := s.pool.Query(ctx, `
-		SELECT t.id, t.title, w.tag
+		SELECT t.id, t.title, w.tag, t.description_md
 		FROM tasks t JOIN workspaces w ON w.id = t.workspace_id
 		WHERE t.archived = false AND t.id != $1 AND t.description_md ILIKE $2 ESCAPE '\'`, taskID, needle)
 	if err != nil {
 		return nil, err
 	}
+	defer rows.Close()
 	for rows.Next() {
 		var b store.Backlink
+		var body string
 		b.Kind = "task"
-		if err := rows.Scan(&b.ID, &b.Title, &b.WorkspaceTag); err != nil {
-			rows.Close()
+		if err := rows.Scan(&b.ID, &b.Title, &b.WorkspaceTag, &body); err != nil {
 			return nil, err
 		}
-		out = append(out, b)
+		if store.MentionsRef(body, ref) {
+			out = append(out, b)
+		}
 	}
 	if err := rows.Err(); err != nil {
-		rows.Close()
 		return nil, err
 	}
 	rows.Close()
 
 	noteRows, err := s.pool.Query(ctx, `
-		SELECT n.id, n.title, w.tag
+		SELECT n.id, n.title, w.tag, n.body_md
 		FROM notes n JOIN workspaces w ON w.id = n.workspace_id
 		WHERE n.body_md ILIKE $1 ESCAPE '\' OR n.title ILIKE $1 ESCAPE '\'`, needle)
 	if err != nil {
 		return nil, err
 	}
+	defer noteRows.Close()
 	for noteRows.Next() {
 		var b store.Backlink
+		var body string
 		b.Kind = "note"
-		if err := noteRows.Scan(&b.ID, &b.Title, &b.WorkspaceTag); err != nil {
-			noteRows.Close()
+		if err := noteRows.Scan(&b.ID, &b.Title, &b.WorkspaceTag, &body); err != nil {
 			return nil, err
 		}
-		out = append(out, b)
+		if store.MentionsRef(body, ref) || store.MentionsRef(b.Title, ref) {
+			out = append(out, b)
+		}
 	}
 	if err := noteRows.Err(); err != nil {
-		noteRows.Close()
 		return nil, err
 	}
 	noteRows.Close()
@@ -348,23 +352,24 @@ func (s *Store) scanBacklinks(ctx context.Context, taskID int64, needle string) 
 	if err != nil {
 		return nil, err
 	}
+	defer reminderRows.Close()
 	for reminderRows.Next() {
 		var b store.Backlink
 		b.Kind = "reminder"
 		if err := reminderRows.Scan(&b.ID, &b.Title, &b.WorkspaceTag); err != nil {
-			reminderRows.Close()
 			return nil, err
 		}
-		out = append(out, b)
+		if store.MentionsRef(b.Title, ref) {
+			out = append(out, b)
+		}
 	}
 	if err := reminderRows.Err(); err != nil {
-		reminderRows.Close()
 		return nil, err
 	}
 	reminderRows.Close()
 
 	meetingRows, err := s.pool.Query(ctx, `
-		SELECT m.id, m.title, w.tag
+		SELECT m.id, m.title, w.tag, m.notes_md
 		FROM meeting_outcomes m JOIN workspaces w ON w.id = m.workspace_id
 		WHERE m.notes_md ILIKE $1 ESCAPE '\' OR m.title ILIKE $1 ESCAPE '\'`, needle)
 	if err != nil {
@@ -373,18 +378,22 @@ func (s *Store) scanBacklinks(ctx context.Context, taskID int64, needle string) 
 	defer meetingRows.Close()
 	for meetingRows.Next() {
 		var b store.Backlink
+		var notes string
 		b.Kind = "meeting"
-		if err := meetingRows.Scan(&b.ID, &b.Title, &b.WorkspaceTag); err != nil {
+		if err := meetingRows.Scan(&b.ID, &b.Title, &b.WorkspaceTag, &notes); err != nil {
 			return nil, err
 		}
-		out = append(out, b)
+		if store.MentionsRef(notes, ref) || store.MentionsRef(b.Title, ref) {
+			out = append(out, b)
+		}
 	}
 	if err := meetingRows.Err(); err != nil {
 		return nil, err
 	}
+	meetingRows.Close()
 
 	chatRows, err := s.pool.Query(ctx, `
-		SELECT c.id, LEFT(c.content, 80), w.tag
+		SELECT c.id, LEFT(c.content, 80), w.tag, c.content
 		FROM chat_messages c JOIN workspaces w ON w.id = c.workspace_id
 		WHERE c.content ILIKE $1 ESCAPE '\'`, needle)
 	if err != nil {
@@ -393,11 +402,14 @@ func (s *Store) scanBacklinks(ctx context.Context, taskID int64, needle string) 
 	defer chatRows.Close()
 	for chatRows.Next() {
 		var b store.Backlink
+		var content string
 		b.Kind = "chat"
-		if err := chatRows.Scan(&b.ID, &b.Title, &b.WorkspaceTag); err != nil {
+		if err := chatRows.Scan(&b.ID, &b.Title, &b.WorkspaceTag, &content); err != nil {
 			return nil, err
 		}
-		out = append(out, b)
+		if store.MentionsRef(content, ref) {
+			out = append(out, b)
+		}
 	}
 	return out, chatRows.Err()
 }
