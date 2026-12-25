@@ -250,7 +250,10 @@ func (s *Server) runJiraImport(ctx context.Context, body jiraImportBody, run *ji
 	s.reportJiraProgress(run, 0, 0, 0, len(issues))
 
 	columns, err := s.Store.ListColumnsByBoard(ctx, body.BoardID)
-	if err != nil || len(columns) == 0 {
+	if err != nil {
+		return err
+	}
+	if len(columns) == 0 {
 		return errors.New("board has no columns")
 	}
 	defaultColumnID := columns[0].ID

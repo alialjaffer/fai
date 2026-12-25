@@ -3,6 +3,7 @@ package httpapi
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -661,5 +662,50 @@ func TestJiraImportStatusReportsConfiguration(t *testing.T) {
 		if body.Configured != configured {
 			t.Fatalf("configured = %v, want %v", body.Configured, configured)
 		}
+	}
+}
+
+type boardColumnsFailStore struct {
+	store.Store
+	err error
+}
+
+func (s boardColumnsFailStore) ListColumnsByBoard(context.Context, int64) ([]store.BoardColumn, error) {
+	return nil, s.err
+}
+
+func TestJiraImportReportsColumnLookupError(t *testing.T) {
+	t.Parallel()
+	st, err := lite.New(filepath.Join(t.TempDir(), "fai.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+
+	searchBody := `{"issues":[
+	  {"key":"DEV-1","fields":{"summary":"First","status":{"name":"To Do"}}}
+	],"isLast":true}`
+	jiraServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch {
+		case r.URL.Path == "/rest/api/3/search/jql":
+			w.Write([]byte(searchBody))
+		case strings.HasSuffix(r.URL.Path, "/comment"):
+			w.Write([]byte(`{"comments":[],"total":0}`))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer jiraServer.Close()
+
+	dbErr := errors.New("database is locked")
+	s := &Server{
+		Store:              boardColumnsFailStore{Store: st, err: dbErr},
+		Jira:               jira.New(jiraServer.URL, "me@example.com", "token"),
+		JiraDefaultProject: "DEV",
+	}
+	err = s.runJiraImport(context.Background(), jiraImportBody{BoardID: 1}, &jiraImportState{})
+	if !errors.Is(err, dbErr) {
+		t.Fatalf("err = %v, want the store error", err)
 	}
 }
