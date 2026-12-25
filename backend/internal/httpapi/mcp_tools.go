@@ -258,13 +258,21 @@ func (s *Server) registerBoardTools(server *mcp.Server) {
 
 func (s *Server) boardView(board store.Board, idx index) mcpBoard {
 	view := mcpBoard{ID: board.ID, Name: board.Name, Workspace: idx.workspaceTag(board.WorkspaceID)}
+	var columns []store.BoardColumn
 	for _, column := range idx.columns {
-		if column.BoardID != board.ID {
-			continue
+		if column.BoardID == board.ID {
+			columns = append(columns, column)
 		}
+	}
+	sort.Slice(columns, func(i, j int) bool {
+		if columns[i].Position != columns[j].Position {
+			return columns[i].Position < columns[j].Position
+		}
+		return columns[i].ID < columns[j].ID
+	})
+	for _, column := range columns {
 		view.Columns = append(view.Columns, mcpColumn{ID: column.ID, Name: column.Name, IsDone: column.IsDone})
 	}
-	sort.Slice(view.Columns, func(i, j int) bool { return view.Columns[i].ID < view.Columns[j].ID })
 	return view
 }
 
