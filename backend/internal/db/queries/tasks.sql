@@ -24,6 +24,10 @@ WHERE t.archived = false
        OR t.description_md ILIKE '%' || sqlc.narg('q') || '%')
 ORDER BY t.column_id, t.position;
 
+-- name: ListOpenTaskOutlines :many
+SELECT id, board_id, column_id, title, priority, due_date, position, completed_at, archived, created_at, updated_at, parent_task_id, kind, meeting_outcome_id, workspace_id, ref_num, created_by_fai, repeat_freq, repeat_interval, repeat_anchor
+FROM tasks WHERE archived = false AND completed_at IS NULL ORDER BY column_id, position;
+
 -- name: ListSubtasks :many
 SELECT id, board_id, column_id, title, description_md, priority, due_date, position, completed_at, archived, created_at, updated_at, parent_task_id, kind, meeting_outcome_id, workspace_id, ref_num, created_by_fai, repeat_freq, repeat_interval, repeat_anchor
 FROM tasks WHERE parent_task_id = $1 AND archived = false ORDER BY created_at;

@@ -131,6 +131,27 @@ func (s *Store) ListTasks(ctx context.Context, p store.ListTasksParams) ([]store
 	return out, nil
 }
 
+func (s *Store) ListOpenTaskOutlines(ctx context.Context) ([]store.Task, error) {
+	rows, err := s.q.ListOpenTaskOutlines(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]store.Task, len(rows))
+	for i, t := range rows {
+		out[i] = store.Task{
+			ID: t.ID, BoardID: t.BoardID, ColumnID: t.ColumnID, WorkspaceID: t.WorkspaceID, RefNum: t.RefNum, Title: t.Title,
+			Priority: t.Priority, DueDate: dateToPtr(t.DueDate),
+			Position: t.Position, ParentTaskID: int8ToPtr(t.ParentTaskID), Kind: t.Kind, MeetingOutcomeID: int8ToPtr(t.MeetingOutcomeID), CreatedByFai: t.CreatedByFai,
+			CompletedAt: tsToPtr(t.CompletedAt), Archived: t.Archived, Tags: []store.Tag{}, CreatedAt: t.CreatedAt, UpdatedAt: t.UpdatedAt,
+			Repeat: repeatRule(t.RepeatFreq, t.RepeatInterval), RepeatAnchor: dateToPtr(t.RepeatAnchor),
+		}
+	}
+	if err := s.attachTags(ctx, out); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (s *Store) ListSubtasks(ctx context.Context, parentTaskID int64) ([]store.Task, error) {
 	rows, err := s.q.ListSubtasks(ctx, ptrToInt8(&parentTaskID))
 	if err != nil {

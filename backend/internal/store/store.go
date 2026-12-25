@@ -88,6 +88,7 @@ type Store interface {
 	CreateTask(ctx context.Context, p CreateTaskParams) (Task, error)
 	GetTask(ctx context.Context, id int64) (Task, error)
 	ListTasks(ctx context.Context, p ListTasksParams) ([]Task, error)
+	ListOpenTaskOutlines(ctx context.Context) ([]Task, error)
 	ListSubtasks(ctx context.Context, parentTaskID int64) ([]Task, error)
 	UpdateTask(ctx context.Context, id int64, title, descriptionMd, priority string, dueDate *string) (Task, error)
 	PatchTask(ctx context.Context, id int64, patch TaskPatch) (Task, error)
@@ -119,6 +120,7 @@ type Store interface {
 
 	// Notes
 	ListNotes(ctx context.Context, workspaceID *int64) ([]Note, error)
+	ListNoteTitles(ctx context.Context, limit int64) ([]Note, error)
 	CountNotes(ctx context.Context, workspaceID *int64) (int64, error)
 	GetNote(ctx context.Context, id int64) (Note, error)
 	GetNoteByTitle(ctx context.Context, title string) (Note, error)

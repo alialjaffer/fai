@@ -215,6 +215,78 @@ func (q *Queries) GetTask(ctx context.Context, id int64) (Task, error) {
 	return i, err
 }
 
+const listOpenTaskOutlines = `-- name: ListOpenTaskOutlines :many
+SELECT id, board_id, column_id, title, priority, due_date, position, completed_at, archived, created_at, updated_at, parent_task_id, kind, meeting_outcome_id, workspace_id, ref_num, created_by_fai, repeat_freq, repeat_interval, repeat_anchor
+FROM tasks WHERE archived = 0 AND completed_at IS NULL ORDER BY column_id, position
+`
+
+type ListOpenTaskOutlinesRow struct {
+	ID               int64          `json:"id"`
+	BoardID          int64          `json:"board_id"`
+	ColumnID         int64          `json:"column_id"`
+	Title            string         `json:"title"`
+	Priority         string         `json:"priority"`
+	DueDate          sql.NullString `json:"due_date"`
+	Position         float64        `json:"position"`
+	CompletedAt      sql.NullString `json:"completed_at"`
+	Archived         bool           `json:"archived"`
+	CreatedAt        string         `json:"created_at"`
+	UpdatedAt        string         `json:"updated_at"`
+	ParentTaskID     sql.NullInt64  `json:"parent_task_id"`
+	Kind             string         `json:"kind"`
+	MeetingOutcomeID sql.NullInt64  `json:"meeting_outcome_id"`
+	WorkspaceID      int64          `json:"workspace_id"`
+	RefNum           int64          `json:"ref_num"`
+	CreatedByFai     bool           `json:"created_by_fai"`
+	RepeatFreq       sql.NullString `json:"repeat_freq"`
+	RepeatInterval   sql.NullInt64  `json:"repeat_interval"`
+	RepeatAnchor     sql.NullString `json:"repeat_anchor"`
+}
+
+func (q *Queries) ListOpenTaskOutlines(ctx context.Context) ([]ListOpenTaskOutlinesRow, error) {
+	rows, err := q.db.QueryContext(ctx, listOpenTaskOutlines)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListOpenTaskOutlinesRow
+	for rows.Next() {
+		var i ListOpenTaskOutlinesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.BoardID,
+			&i.ColumnID,
+			&i.Title,
+			&i.Priority,
+			&i.DueDate,
+			&i.Position,
+			&i.CompletedAt,
+			&i.Archived,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.ParentTaskID,
+			&i.Kind,
+			&i.MeetingOutcomeID,
+			&i.WorkspaceID,
+			&i.RefNum,
+			&i.CreatedByFai,
+			&i.RepeatFreq,
+			&i.RepeatInterval,
+			&i.RepeatAnchor,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listSubtasks = `-- name: ListSubtasks :many
 SELECT id, board_id, column_id, parent_task_id, kind, meeting_outcome_id, created_by_fai, workspace_id, ref_num, title, description_md, priority, due_date, position, completed_at, archived, created_at, updated_at, repeat_freq, repeat_interval, repeat_anchor FROM tasks WHERE parent_task_id = ? AND archived = 0 ORDER BY created_at
 `

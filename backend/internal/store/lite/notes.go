@@ -13,6 +13,18 @@ func toNote(n sqlitedb.Note) store.Note {
 	return store.Note{ID: n.ID, Title: n.Title, BodyMd: n.BodyMd, TaskID: nullInt64ToPtr(n.TaskID), WorkspaceID: n.WorkspaceID, CreatedAt: createdAt, UpdatedAt: updatedAt}
 }
 
+func (s *Store) ListNoteTitles(ctx context.Context, limit int64) ([]store.Note, error) {
+	rows, err := s.q.ListNoteTitles(ctx, limit)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]store.Note, len(rows))
+	for i, n := range rows {
+		out[i] = store.Note{ID: n.ID, Title: n.Title}
+	}
+	return out, nil
+}
+
 func (s *Store) ListNotes(ctx context.Context, workspaceID *int64) ([]store.Note, error) {
 	rows, err := s.q.ListNotes(ctx, ptrToNullInt64(workspaceID))
 	if err != nil {

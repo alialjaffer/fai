@@ -378,8 +378,9 @@ func (s *Server) confirmChatAction(w http.ResponseWriter, r *http.Request) {
 }
 
 const (
-	maxContextTaskLines = 200
-	maxContextTaskDepth = 3
+	maxContextTaskLines  = 200
+	maxContextTaskDepth  = 3
+	maxContextNoteTitles = 40
 )
 
 // faiContext gives the chat a small, bounded picture of the owner's work. Task
@@ -396,11 +397,11 @@ func (s *Server) faiContext(ctx context.Context) string {
 		return nil
 	})
 	load.Go(func() error {
-		tasks, tasksErr = s.Store.ListTasks(ctx, store.ListTasksParams{})
+		tasks, tasksErr = s.Store.ListOpenTaskOutlines(ctx)
 		return nil
 	})
 	load.Go(func() error {
-		notes, notesErr = s.Store.ListNotes(ctx, nil)
+		notes, notesErr = s.Store.ListNoteTitles(ctx, maxContextNoteTitles)
 		return nil
 	})
 	load.Go(func() error {
@@ -531,10 +532,7 @@ func (s *Server) faiContext(ctx context.Context) string {
 		if len(notes) == 0 {
 			out.WriteString("No notes.\n")
 		}
-		for i, note := range notes {
-			if i == 40 {
-				break
-			}
+		for _, note := range notes {
 			out.WriteString("- ")
 			out.WriteString(note.Title)
 			out.WriteString("\n")

@@ -162,6 +162,26 @@ func (s *Store) ListTasks(ctx context.Context, p store.ListTasksParams) ([]store
 	return out, nil
 }
 
+func (s *Store) ListOpenTaskOutlines(ctx context.Context) ([]store.Task, error) {
+	rows, err := s.q.ListOpenTaskOutlines(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]store.Task, len(rows))
+	for i, t := range rows {
+		out[i] = toTask(sqlitedb.Task{
+			ID: t.ID, BoardID: t.BoardID, ColumnID: t.ColumnID, Title: t.Title, Priority: t.Priority, DueDate: t.DueDate,
+			Position: t.Position, CompletedAt: t.CompletedAt, Archived: t.Archived, CreatedAt: t.CreatedAt, UpdatedAt: t.UpdatedAt,
+			ParentTaskID: t.ParentTaskID, Kind: t.Kind, MeetingOutcomeID: t.MeetingOutcomeID, WorkspaceID: t.WorkspaceID,
+			RefNum: t.RefNum, CreatedByFai: t.CreatedByFai, RepeatFreq: t.RepeatFreq, RepeatInterval: t.RepeatInterval, RepeatAnchor: t.RepeatAnchor,
+		})
+	}
+	if err := s.decorateTasks(ctx, out); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (s *Store) ListSubtasks(ctx context.Context, parentTaskID int64) ([]store.Task, error) {
 	rows, err := s.q.ListSubtasks(ctx, ptrToNullInt64(&parentTaskID))
 	if err != nil {
