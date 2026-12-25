@@ -3,6 +3,7 @@ package httpapi
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -262,8 +263,11 @@ func (s *Server) ConfirmChatAction(ctx context.Context, pending PendingChatActio
 func (s *Server) resolveChatActionTask(ctx context.Context, action chatAction) (store.Task, []store.TaskRef, error) {
 	if action.TaskID != 0 {
 		task, err := s.taskService().ByID(ctx, action.TaskID)
-		if err != nil {
+		if errors.Is(err, store.ErrNotFound) {
 			return store.Task{}, nil, nil
+		}
+		if err != nil {
+			return store.Task{}, nil, err
 		}
 		return task, nil, nil
 	}
@@ -290,9 +294,15 @@ func (s *Server) targetChatTask(ctx context.Context, action *chatAction, verb st
 }
 
 func (s *Server) confirmedChatTask(ctx context.Context, action chatAction) (store.Task, error) {
-	task, err := s.Store.GetTask(ctx, action.TaskID)
-	if err != nil || action.TaskID == 0 {
+	if action.TaskID == 0 {
 		return store.Task{}, fmt.Errorf("the task no longer exists")
+	}
+	task, err := s.Store.GetTask(ctx, action.TaskID)
+	if errors.Is(err, store.ErrNotFound) {
+		return store.Task{}, fmt.Errorf("the task no longer exists")
+	}
+	if err != nil {
+		return store.Task{}, err
 	}
 	return task, nil
 }

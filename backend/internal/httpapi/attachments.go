@@ -55,7 +55,7 @@ func (s *Server) uploadTaskAttachment(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if _, err := s.Store.GetTask(r.Context(), taskID); err != nil {
-		writeError(w, http.StatusNotFound, "task not found")
+		writeTaskLookupError(w, err)
 		return
 	}
 	s.storeUpload(w, r, &taskID, nil)

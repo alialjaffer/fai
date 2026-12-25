@@ -135,6 +135,9 @@ func allocateRef(ctx context.Context, tx *sql.Tx, boardID int64, requested *int6
 
 func (s *Store) GetTask(ctx context.Context, id int64) (store.Task, error) {
 	t, err := s.q.GetTask(ctx, id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return store.Task{}, store.ErrNotFound
+	}
 	if err != nil {
 		return store.Task{}, err
 	}

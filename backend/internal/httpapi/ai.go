@@ -35,7 +35,7 @@ func (s *Server) aiBreakdown(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	task, err := s.Store.GetTask(ctx, taskID)
 	if err != nil {
-		writeError(w, http.StatusNotFound, "task not found")
+		writeTaskLookupError(w, err)
 		return
 	}
 
@@ -83,7 +83,7 @@ func (s *Server) aiSuggestLabels(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	task, err := s.Store.GetTask(ctx, taskID)
 	if err != nil {
-		writeError(w, http.StatusNotFound, "task not found")
+		writeTaskLookupError(w, err)
 		return
 	}
 
@@ -147,8 +147,11 @@ func (s *Server) aiSuggestLabelsBatch(w http.ResponseWriter, r *http.Request) {
 		i, id := i, id
 		g.Go(func() error {
 			task, err := s.Store.GetTask(gctx, id)
-			if err != nil {
+			if errors.Is(err, store.ErrNotFound) {
 				return errTaskNotFound
+			}
+			if err != nil {
+				return err
 			}
 			tasks[i] = task
 			return nil

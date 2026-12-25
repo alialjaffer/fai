@@ -89,6 +89,7 @@ type Store interface {
 
 	// Tasks
 	CreateTask(ctx context.Context, p CreateTaskParams) (Task, error)
+	// GetTask returns ErrNotFound when the task does not exist.
 	GetTask(ctx context.Context, id int64) (Task, error)
 	ListTasks(ctx context.Context, p ListTasksParams) ([]Task, error)
 	ListOpenTaskOutlines(ctx context.Context) ([]Task, error)

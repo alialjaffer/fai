@@ -179,7 +179,7 @@ func (s *Server) createTaskFromOutcome(w http.ResponseWriter, r *http.Request) {
 	}
 	kind := store.NormalizeKind(body.Kind, body.ParentTaskID != nil)
 	if err := s.validateTaskType(r.Context(), 0, kind, body.ParentTaskID); err != nil {
-		writeError(w, http.StatusBadRequest, err.Error())
+		writeTaskTypeError(w, err)
 		return
 	}
 

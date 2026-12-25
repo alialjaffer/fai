@@ -92,6 +92,9 @@ func (s *Store) allocateRef(ctx context.Context, tx pgx.Tx, boardID int64, reque
 
 func (s *Store) GetTask(ctx context.Context, id int64) (store.Task, error) {
 	t, err := s.q.GetTask(ctx, id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return store.Task{}, store.ErrNotFound
+	}
 	if err != nil {
 		return store.Task{}, err
 	}

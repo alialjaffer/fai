@@ -288,17 +288,32 @@ func (s *Server) runJiraImport(ctx context.Context, body jiraImportBody, run *ji
 	commentsByKey, commentErrs := s.prefetchComments(ctx, issues, body.ForceUpdate)
 	created := map[string]int64{}
 
-	lookupTask := func(key string) (store.Task, bool) {
+	lookupTask := func(key string) (store.Task, bool, error) {
 		if id, ok := created[key]; ok {
 			task, err := s.Store.GetTask(ctx, id)
-			return task, err == nil
+			if errors.Is(err, store.ErrNotFound) {
+				return store.Task{}, false, nil
+			}
+			if err != nil {
+				return store.Task{}, false, err
+			}
+			return task, true, nil
 		}
 		link, err := s.Store.GetJiraLinkByKey(ctx, key)
-		if err != nil || link == nil {
-			return store.Task{}, false
+		if err != nil {
+			return store.Task{}, false, err
+		}
+		if link == nil {
+			return store.Task{}, false, nil
 		}
 		task, err := s.Store.GetTask(ctx, link.TaskID)
-		return task, err == nil
+		if errors.Is(err, store.ErrNotFound) {
+			return store.Task{}, false, nil
+		}
+		if err != nil {
+			return store.Task{}, false, err
+		}
+		return task, true, nil
 	}
 
 	importComments := func(taskID int64, issue jira.Issue, comments []jira.Comment) error {
@@ -453,7 +468,10 @@ func (s *Server) runJiraImport(ctx context.Context, body jiraImportBody, run *ji
 		if kind == "arc" || issue.ParentKey == "" {
 			return nil, false, false, nil
 		}
-		parent, ok := lookupTask(issue.ParentKey)
+		parent, ok, err := lookupTask(issue.ParentKey)
+		if err != nil {
+			return nil, false, false, err
+		}
 		if !ok {
 			if inRun[issue.ParentKey] {
 				return nil, true, false, nil
@@ -473,8 +491,11 @@ func (s *Server) runJiraImport(ctx context.Context, body jiraImportBody, run *ji
 		// but climb out of one rather than dropping the issue.
 		for parent.Kind == "step" && parent.ParentTaskID != nil {
 			next, err := s.Store.GetTask(ctx, *parent.ParentTaskID)
-			if err != nil {
+			if errors.Is(err, store.ErrNotFound) {
 				return nil, false, true, nil
+			}
+			if err != nil {
+				return nil, false, false, err
 			}
 			parent = next
 		}
@@ -675,7 +696,11 @@ func (e *jiraExporter) exportTree(taskID int64) {
 	}
 	task, err := e.s.Store.GetTask(e.ctx, taskID)
 	if err != nil {
-		e.record(jiraExportResult{TaskID: taskID, Status: "failed", Error: "task not found"})
+		msg := err.Error()
+		if errors.Is(err, store.ErrNotFound) {
+			msg = "task not found"
+		}
+		e.record(jiraExportResult{TaskID: taskID, Status: "failed", Error: msg})
 		return
 	}
 	parentKey, ok := e.ensureParent(task)
@@ -882,7 +907,7 @@ func (s *Server) jiraSuggestions(w http.ResponseWriter, r *http.Request) {
 		ctx := r.Context()
 		task, err := s.Store.GetTask(ctx, taskID)
 		if err != nil {
-			writeError(w, http.StatusNotFound, "task not found")
+			writeTaskLookupError(w, err)
 			return
 		}
 		query = task.Title
