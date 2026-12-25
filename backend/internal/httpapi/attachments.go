@@ -110,26 +110,9 @@ func (s *Server) storeUpload(w http.ResponseWriter, r *http.Request, taskID, not
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
-	used, err := attachmentsDirSize(s.AttachmentsDir)
-	if err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
-		return
-	}
-	if used+header.Size > maxAttachmentsTotalSize {
-		writeError(w, http.StatusInsufficientStorage, "attachment storage is full")
-		return
-	}
-	path := filepath.Join(s.AttachmentsDir, key)
-	dst, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
-	if err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
-		return
-	}
-	n, copyErr := io.Copy(dst, io.LimitReader(file, maxAttachmentBytes+1))
-	closeErr := dst.Close()
-	if copyErr != nil || closeErr != nil || n > maxAttachmentBytes {
-		os.Remove(path)
-		writeError(w, http.StatusBadRequest, "could not store upload")
+	n, status, message := s.writeAttachmentFile(key, header.Size, file)
+	if status != 0 {
+		writeError(w, status, message)
 		return
 	}
 
@@ -142,7 +125,7 @@ func (s *Server) storeUpload(w http.ResponseWriter, r *http.Request, taskID, not
 		Filename: header.Filename, ContentType: contentType, SizeBytes: n, StorageKey: key,
 	})
 	if err != nil {
-		os.Remove(path)
+		os.Remove(filepath.Join(s.AttachmentsDir, key))
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
@@ -223,6 +206,34 @@ func randomStorageKey() (string, error) {
 		return "", err
 	}
 	return hex.EncodeToString(b[:]), nil
+}
+
+// writeAttachmentFile holds the storage lock from the total-size check through the copy,
+// so concurrent uploads cannot each pass the check and exceed maxAttachmentsTotalSize.
+// It returns a zero status on success.
+func (s *Server) writeAttachmentFile(key string, size int64, src io.Reader) (int64, int, string) {
+	s.attachmentsMu.Lock()
+	defer s.attachmentsMu.Unlock()
+
+	used, err := attachmentsDirSize(s.AttachmentsDir)
+	if err != nil {
+		return 0, http.StatusInternalServerError, err.Error()
+	}
+	if used+size > maxAttachmentsTotalSize {
+		return 0, http.StatusInsufficientStorage, "attachment storage is full"
+	}
+	path := filepath.Join(s.AttachmentsDir, key)
+	dst, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+	if err != nil {
+		return 0, http.StatusInternalServerError, err.Error()
+	}
+	n, copyErr := io.Copy(dst, io.LimitReader(src, maxAttachmentBytes+1))
+	closeErr := dst.Close()
+	if copyErr != nil || closeErr != nil || n > maxAttachmentBytes {
+		os.Remove(path)
+		return 0, http.StatusBadRequest, "could not store upload"
+	}
+	return n, 0, ""
 }
 
 func attachmentsDirSize(dir string) (int64, error) {
