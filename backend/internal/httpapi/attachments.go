@@ -208,42 +208,82 @@ func randomStorageKey() (string, error) {
 	return hex.EncodeToString(b[:]), nil
 }
 
-// writeAttachmentFile holds the storage lock from the total-size check through the copy,
-// so concurrent uploads cannot each pass the check and exceed maxAttachmentsTotalSize.
-// It returns a zero status on success.
+// writeAttachmentFile reserves size bytes under the storage lock and releases the lock
+// before copying, so a slow upload does not block other uploads while concurrent uploads
+// still cannot exceed maxAttachmentsTotalSize. It returns a zero status on success.
 func (s *Server) writeAttachmentFile(key string, size int64, src io.Reader) (int64, int, string) {
-	s.attachmentsMu.Lock()
-	defer s.attachmentsMu.Unlock()
+	if size < 0 {
+		return 0, http.StatusBadRequest, "could not store upload"
+	}
 
-	used, err := attachmentsDirSize(s.AttachmentsDir)
+	s.attachmentsMu.Lock()
+	if _, exists := s.attachmentsInFlight[key]; exists {
+		s.attachmentsMu.Unlock()
+		return 0, http.StatusInternalServerError, "duplicate upload key"
+	}
+	used, err := attachmentsDirSizeLocked(s.AttachmentsDir, s.attachmentsInFlight)
 	if err != nil {
+		s.attachmentsMu.Unlock()
 		return 0, http.StatusInternalServerError, err.Error()
 	}
-	if used+size > maxAttachmentsTotalSize {
+	if used > maxAttachmentsTotalSize || size > maxAttachmentsTotalSize-used {
+		s.attachmentsMu.Unlock()
 		return 0, http.StatusInsufficientStorage, "attachment storage is full"
 	}
+	if s.attachmentsInFlight == nil {
+		s.attachmentsInFlight = make(map[string]int64)
+	}
+	s.attachmentsInFlight[key] = size
+	s.attachmentsMu.Unlock()
+
 	path := filepath.Join(s.AttachmentsDir, key)
+	created := false
+	keep := false
+	defer func() {
+		if created && !keep {
+			os.Remove(path)
+		}
+		s.attachmentsMu.Lock()
+		delete(s.attachmentsInFlight, key)
+		s.attachmentsMu.Unlock()
+	}()
+
 	dst, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
 	if err != nil {
 		return 0, http.StatusInternalServerError, err.Error()
 	}
-	n, copyErr := io.Copy(dst, io.LimitReader(src, maxAttachmentBytes+1))
+	created = true
+	limit := int64(maxAttachmentBytes)
+	if size < limit {
+		limit = size
+	}
+	n, copyErr := io.Copy(dst, io.LimitReader(src, limit+1))
 	closeErr := dst.Close()
-	if copyErr != nil || closeErr != nil || n > maxAttachmentBytes {
-		os.Remove(path)
+	if copyErr != nil || closeErr != nil || n > limit {
 		return 0, http.StatusBadRequest, "could not store upload"
 	}
+	keep = true
 	return n, 0, ""
 }
 
 func attachmentsDirSize(dir string) (int64, error) {
+	return attachmentsDirSizeLocked(dir, nil)
+}
+
+func attachmentsDirSizeLocked(dir string, inFlight map[string]int64) (int64, error) {
+	cleanDir := filepath.Clean(dir)
 	var total int64
-	err := filepath.WalkDir(dir, func(_ string, entry fs.DirEntry, err error) error {
+	err := filepath.WalkDir(dir, func(path string, entry fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
 		if entry.IsDir() {
 			return nil
+		}
+		if filepath.Dir(path) == cleanDir {
+			if _, ok := inFlight[entry.Name()]; ok {
+				return nil
+			}
 		}
 		info, err := entry.Info()
 		if err != nil {
@@ -252,5 +292,11 @@ func attachmentsDirSize(dir string) (int64, error) {
 		total += info.Size()
 		return nil
 	})
-	return total, err
+	if err != nil {
+		return 0, err
+	}
+	for _, reserved := range inFlight {
+		total += reserved
+	}
+	return total, nil
 }

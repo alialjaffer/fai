@@ -21,6 +21,7 @@ import (
 type Server struct {
 	Store                store.Store
 	attachmentsMu        sync.Mutex
+	attachmentsInFlight  map[string]int64
 	Jira                 *jira.Client
 	JiraDefaultProject   string
 	JiraStatusColumnMap  map[string]string
