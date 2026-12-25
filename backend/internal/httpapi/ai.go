@@ -140,12 +140,12 @@ func (s *Server) aiSuggestLabelsBatch(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	tasks := make([]store.Task, len(body.TaskIDs))
 	errTaskNotFound := errors.New("task not found")
-	g, ctx := errgroup.WithContext(ctx)
+	g, gctx := errgroup.WithContext(ctx)
 	g.SetLimit(8)
 	for i, id := range body.TaskIDs {
 		i, id := i, id
 		g.Go(func() error {
-			task, err := s.Store.GetTask(ctx, id)
+			task, err := s.Store.GetTask(gctx, id)
 			if err != nil {
 				return errTaskNotFound
 			}

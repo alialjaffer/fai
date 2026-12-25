@@ -606,3 +606,39 @@ func TestAIReminderIgnoresInvalidRepeat(t *testing.T) {
 		}
 	}
 }
+
+type contextCheckingAI struct{ fakeAI }
+
+func (f *contextCheckingAI) Chat(ctx context.Context, system string, messages []ai.ChatMessage) (string, error) {
+	if err := ctx.Err(); err != nil {
+		return "", err
+	}
+	return f.fakeAI.Chat(ctx, system, messages)
+}
+
+func TestAISuggestLabelsBatchChatUsesLiveContext(t *testing.T) {
+	t.Parallel()
+	st, err := lite.New(filepath.Join(t.TempDir(), "fai.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+
+	ctx := context.Background()
+	task, err := st.CreateTask(ctx, store.CreateTaskParams{
+		BoardID: 1, ColumnID: 1, Title: "Call the bank", Priority: "medium", Position: 1,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	provider := &contextCheckingAI{fakeAI{reply: `[["phone"]]`}}
+	server := httptest.NewServer(NewRouter(&Server{Store: st, AI: provider}))
+	defer server.Close()
+
+	res := postJSON(t, server.URL+"/api/ai/labels", fmt.Sprintf(`{"task_ids":[%d]}`, task.ID))
+	defer res.Body.Close()
+	if res.StatusCode != http.StatusOK {
+		t.Fatalf("batch labels status = %d, want 200", res.StatusCode)
+	}
+}
