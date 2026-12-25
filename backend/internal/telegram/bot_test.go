@@ -89,6 +89,9 @@ func TestWithTZOffsetSetsOffset(t *testing.T) {
 	if bot.location == nil || bot.location.String() != "local" {
 		t.Fatalf("location = %v", bot.location)
 	}
+	if got := time.Now().In(bot.location).Format("-0700"); got != "+0300" {
+		t.Fatalf("offset = %s, want +0300", got)
+	}
 }
 
 func TestHelpTextListsEveryCapability(t *testing.T) {
