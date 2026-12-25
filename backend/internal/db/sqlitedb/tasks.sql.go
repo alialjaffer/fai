@@ -388,8 +388,8 @@ WHERE t.archived = 0
        SELECT 1 FROM task_tags tt JOIN tags tg ON tg.id = tt.tag_id
        WHERE tt.task_id = t.id AND tg.name = ?3))
   AND (CAST(?4 AS TEXT) IS NULL
-       OR t.title LIKE '%' || ?4 || '%'
-       OR t.description_md LIKE '%' || ?4 || '%')
+       OR instr(lower(t.title), lower(?4)) > 0
+       OR instr(lower(t.description_md), lower(?4)) > 0)
 ORDER BY t.column_id, t.position
 `
 

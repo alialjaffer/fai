@@ -93,7 +93,7 @@ func (q *Queries) GetNoteByTitle(ctx context.Context, title string) (Note, error
 
 const listBacklinks = `-- name: ListBacklinks :many
 SELECT id, title, body_md, task_id, workspace_id, created_at, updated_at
-FROM notes WHERE id != ?1 AND body_md LIKE '%[[' || ?2 || ']]%'
+FROM notes WHERE id != ?1 AND instr(lower(body_md), lower('[[' || ?2 || ']]')) > 0
 `
 
 type ListBacklinksParams struct {

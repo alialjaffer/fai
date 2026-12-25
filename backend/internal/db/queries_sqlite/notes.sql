@@ -28,4 +28,4 @@ DELETE FROM notes WHERE id = ?;
 
 -- name: ListBacklinks :many
 SELECT id, title, body_md, task_id, workspace_id, created_at, updated_at
-FROM notes WHERE id != sqlc.arg(id) AND body_md LIKE '%[[' || sqlc.arg(title) || ']]%';
+FROM notes WHERE id != sqlc.arg(id) AND instr(lower(body_md), lower('[[' || sqlc.arg(title) || ']]')) > 0;

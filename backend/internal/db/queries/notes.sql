@@ -27,4 +27,4 @@ DELETE FROM notes WHERE id = $1;
 
 -- name: ListBacklinks :many
 SELECT id, title, body_md, task_id, created_at, updated_at, workspace_id
-FROM notes WHERE id != $1 AND body_md ILIKE '%[[' || $2::text || ']]%';
+FROM notes WHERE id != $1 AND strpos(lower(body_md), lower('[[' || $2::text || ']]')) > 0;

@@ -474,8 +474,8 @@ WHERE t.archived = false
        SELECT 1 FROM task_tags tt JOIN tags tg ON tg.id = tt.tag_id
        WHERE tt.task_id = t.id AND tg.name = $3))
   AND ($4::text IS NULL
-       OR t.title ILIKE '%' || $4 || '%'
-       OR t.description_md ILIKE '%' || $4 || '%')
+       OR strpos(lower(t.title), lower($4::text)) > 0
+       OR strpos(lower(t.description_md), lower($4::text)) > 0)
 ORDER BY t.column_id, t.position
 `
 

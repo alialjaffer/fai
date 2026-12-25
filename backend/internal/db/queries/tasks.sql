@@ -20,8 +20,8 @@ WHERE t.archived = false
        SELECT 1 FROM task_tags tt JOIN tags tg ON tg.id = tt.tag_id
        WHERE tt.task_id = t.id AND tg.name = sqlc.narg('tag')))
   AND (sqlc.narg('q')::text IS NULL
-       OR t.title ILIKE '%' || sqlc.narg('q') || '%'
-       OR t.description_md ILIKE '%' || sqlc.narg('q') || '%')
+       OR strpos(lower(t.title), lower(sqlc.narg('q')::text)) > 0
+       OR strpos(lower(t.description_md), lower(sqlc.narg('q')::text)) > 0)
 ORDER BY t.column_id, t.position;
 
 -- name: ListOpenTaskOutlines :many
