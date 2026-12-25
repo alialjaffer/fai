@@ -38,6 +38,7 @@ func columnID(t *testing.T, st store.Store, name string) int64 {
 }
 
 func TestChatMoveTaskIsPendingUntilConfirmed(t *testing.T) {
+	t.Parallel()
 	st := actionTestStore(t)
 	ctx := context.Background()
 	todoID := columnID(t, st, "To Do")
@@ -91,6 +92,7 @@ ACTION: {"type":"move_task","task":"@` + task.Ref + `","column":"Done"}`}
 }
 
 func TestChatFindTaskUsesRef(t *testing.T) {
+	t.Parallel()
 	st := actionTestStore(t)
 	ctx := context.Background()
 	task, err := st.CreateTask(ctx, store.CreateTaskParams{
@@ -116,6 +118,7 @@ ACTION: {"type":"find_task","task":"@` + task.Ref + `"}`}
 }
 
 func TestChatCreateTaskStepsNestUnderTask(t *testing.T) {
+	t.Parallel()
 	st := actionTestStore(t)
 	ctx := context.Background()
 	provider := &fakeAI{reply: `I will create one task with five steps.
@@ -164,6 +167,7 @@ ACTION: {"type":"create_task","title":"Update homelab TalosOS version","steps":[
 }
 
 func TestChatCreateArcNestsTasksAndSteps(t *testing.T) {
+	t.Parallel()
 	st := actionTestStore(t)
 	ctx := context.Background()
 	provider := &fakeAI{reply: `I will create the arc.
@@ -219,6 +223,7 @@ ACTION: {"type":"create_arc","title":"Migrate the homelab","tasks":[{"title":"Up
 }
 
 func TestChatCreatesOneTaskPerActionLine(t *testing.T) {
+	t.Parallel()
 	st := actionTestStore(t)
 	ctx := context.Background()
 	provider := &fakeAI{reply: `I will create the tasks.
@@ -265,6 +270,7 @@ ACTION: {"type":"create_task","title":"Update node 3","due_date":""}`}
 }
 
 func TestChatFindTaskAcceptsNumericID(t *testing.T) {
+	t.Parallel()
 	st := actionTestStore(t)
 	ctx := context.Background()
 	task, err := st.CreateTask(ctx, store.CreateTaskParams{
@@ -286,6 +292,7 @@ func TestChatFindTaskAcceptsNumericID(t *testing.T) {
 }
 
 func TestChatMoveTaskRejectsUnknownColumn(t *testing.T) {
+	t.Parallel()
 	st := actionTestStore(t)
 	ctx := context.Background()
 	task, err := st.CreateTask(ctx, store.CreateTaskParams{
@@ -310,6 +317,7 @@ func TestChatMoveTaskRejectsUnknownColumn(t *testing.T) {
 }
 
 func TestChatMoveTaskAsksForMissingOrAmbiguousTask(t *testing.T) {
+	t.Parallel()
 	st := actionTestStore(t)
 	ctx := context.Background()
 	todoID := columnID(t, st, "To Do")
@@ -341,6 +349,7 @@ func TestChatMoveTaskAsksForMissingOrAmbiguousTask(t *testing.T) {
 }
 
 func TestFaiContextIncludesTaskRefs(t *testing.T) {
+	t.Parallel()
 	st := actionTestStore(t)
 	ctx := context.Background()
 	task, err := st.CreateTask(ctx, store.CreateTaskParams{
@@ -357,6 +366,7 @@ func TestFaiContextIncludesTaskRefs(t *testing.T) {
 }
 
 func TestChatCreateReminderIsPendingUntilConfirmed(t *testing.T) {
+	t.Parallel()
 	st := actionTestStore(t)
 	ctx := context.Background()
 	provider := &fakeAI{reply: `ACTION: {"type":"create_reminder","title":"Call the dentist","remind_at":"2099-01-01T10:00:00Z"}`}
@@ -385,6 +395,7 @@ func TestChatCreateReminderIsPendingUntilConfirmed(t *testing.T) {
 }
 
 func TestChatConfirmsMoveAndCreateTogether(t *testing.T) {
+	t.Parallel()
 	st := actionTestStore(t)
 	ctx := context.Background()
 	todoID := columnID(t, st, "To Do")
@@ -437,6 +448,7 @@ ACTION: {"type":"create_task","title":"Watch the next episode"}`}
 }
 
 func TestChatAddStepsToExistingTask(t *testing.T) {
+	t.Parallel()
 	st := actionTestStore(t)
 	ctx := context.Background()
 	task, err := st.CreateTask(ctx, store.CreateTaskParams{
@@ -489,6 +501,7 @@ ACTION: {"type":"add_steps","task":"@` + arc.Ref + `","steps":["Update Cilium"]}
 }
 
 func TestChatAddStepsUnknownTaskAsks(t *testing.T) {
+	t.Parallel()
 	st := actionTestStore(t)
 	server := &Server{Store: st, AI: &fakeAI{reply: `ACTION: {"type":"add_steps","task":"@FAI-999","steps":["One"]}`}}
 	outcome, err := server.RunChat(context.Background(), []ai.ChatMessage{{Role: "user", Content: "add a step"}}, nil)

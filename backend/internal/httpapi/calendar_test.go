@@ -19,6 +19,7 @@ func feedRequest(server *Server, query string) *httptest.ResponseRecorder {
 }
 
 func TestCalendarFeedToken(t *testing.T) {
+	t.Parallel()
 	server := &Server{Store: actionTestStore(t), ICSToken: "secret"}
 	for query, want := range map[string]int{
 		"":                             http.StatusUnauthorized,
@@ -36,6 +37,7 @@ func TestCalendarFeedToken(t *testing.T) {
 }
 
 func TestCalendarFeedContents(t *testing.T) {
+	t.Parallel()
 	st := actionTestStore(t)
 	ctx := context.Background()
 	dev, err := st.CreateWorkspace(ctx, "Dev", "DEV")

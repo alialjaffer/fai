@@ -66,10 +66,14 @@ func (s *Server) getNote(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) getNoteByTitle(w http.ResponseWriter, r *http.Request) {
-	title, err := url.PathUnescape(chi.URLParam(r, "title"))
-	if err != nil {
-		writeError(w, http.StatusBadRequest, "invalid title")
-		return
+	title := chi.URLParam(r, "title")
+	if r.URL.RawPath != "" {
+		unescaped, err := url.PathUnescape(title)
+		if err != nil {
+			writeError(w, http.StatusBadRequest, "invalid title")
+			return
+		}
+		title = unescaped
 	}
 	note, err := s.Store.GetNoteByTitle(r.Context(), title)
 	if err != nil {

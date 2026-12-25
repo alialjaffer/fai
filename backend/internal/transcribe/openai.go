@@ -112,9 +112,5 @@ func openAIErrorMessage(body []byte) string {
 	if json.Unmarshal(body, &envelope) == nil && envelope.Error.Message != "" {
 		return envelope.Error.Message
 	}
-	text := strings.TrimSpace(string(body))
-	if len(text) > 300 {
-		text = text[:300]
-	}
-	return text
+	return truncateBytes(strings.TrimSpace(string(body)), 300)
 }

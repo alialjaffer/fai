@@ -179,23 +179,25 @@ func (s *Server) createTaskFromOutcome(w http.ResponseWriter, r *http.Request) {
 	}
 	kind := store.NormalizeKind(body.Kind, body.ParentTaskID != nil)
 	if err := s.validateTaskType(r.Context(), 0, kind, body.ParentTaskID); err != nil {
-		writeError(w, http.StatusBadRequest, err.Error())
+		writeTaskTypeError(w, err)
 		return
 	}
 
 	ctx := r.Context()
 	columns, err := s.Store.ListColumnsByBoard(ctx, body.BoardID)
-	if err != nil || len(columns) == 0 {
-		writeError(w, http.StatusInternalServerError, "board has no columns")
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	if len(columns) == 0 {
+		writeError(w, http.StatusBadRequest, "board has no columns")
 		return
 	}
 	columnID := columns[0].ID
-	if body.MarkDone {
-		for _, c := range columns {
-			if c.IsDone {
-				columnID = c.ID
-				break
-			}
+	for _, c := range columns {
+		if c.IsDone == body.MarkDone {
+			columnID = c.ID
+			break
 		}
 	}
 

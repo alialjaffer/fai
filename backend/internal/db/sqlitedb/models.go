@@ -8,6 +8,16 @@ import (
 	"database/sql"
 )
 
+type AgentToken struct {
+	ID          int64          `json:"id"`
+	Name        string         `json:"name"`
+	TokenHash   string         `json:"token_hash"`
+	Prefix      string         `json:"prefix"`
+	WorkspaceID sql.NullInt64  `json:"workspace_id"`
+	CreatedAt   string         `json:"created_at"`
+	LastUsedAt  sql.NullString `json:"last_used_at"`
+}
+
 type AiSetting struct {
 	ID        int64  `json:"id"`
 	Provider  string `json:"provider"`

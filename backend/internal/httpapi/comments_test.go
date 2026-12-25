@@ -14,6 +14,7 @@ func itoa(id int64) string {
 }
 
 func TestTaskCommentCRUD(t *testing.T) {
+	t.Parallel()
 	st, server := newWorkspaceServer(t)
 	task, err := st.CreateTask(context.Background(), store.CreateTaskParams{
 		BoardID: 1, ColumnID: 1, Title: "Task", Priority: "medium", Position: 1,

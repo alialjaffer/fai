@@ -33,6 +33,7 @@ func newBackupServer(t *testing.T) (*lite.Store, *httptest.Server, string) {
 }
 
 func TestFullBackupRestore(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	source, sourceServer, sourceAttachments := newBackupServer(t)
 

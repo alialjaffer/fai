@@ -15,6 +15,8 @@ import (
 
 const defaultBaseURL = "https://api.telegram.org"
 
+const maxDownloadBytes = 25 << 20
+
 type Client struct {
 	token   string
 	baseURL string
@@ -159,5 +161,12 @@ func (c *Client) DownloadFile(ctx context.Context, filePath string) ([]byte, err
 	if resp.StatusCode >= 300 {
 		return nil, fmt.Errorf("telegram: download returned status %d", resp.StatusCode)
 	}
-	return io.ReadAll(io.LimitReader(resp.Body, 25<<20))
+	data, err := io.ReadAll(io.LimitReader(resp.Body, maxDownloadBytes+1))
+	if err != nil {
+		return nil, fmt.Errorf("telegram: download: %s", c.redact(err.Error()))
+	}
+	if len(data) > maxDownloadBytes {
+		return nil, fmt.Errorf("telegram: download exceeds %d bytes", maxDownloadBytes)
+	}
+	return data, nil
 }

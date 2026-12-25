@@ -151,13 +151,13 @@ func (s *Server) loadIndex(ctx context.Context) (index, error) {
 	}
 	for _, board := range boards {
 		idx.boards[board.ID] = board
-		columns, err := s.Store.ListColumnsByBoard(ctx, board.ID)
-		if err != nil {
-			return idx, err
-		}
-		for _, column := range columns {
-			idx.columns[column.ID] = column
-		}
+	}
+	columns, err := s.Store.ListAllColumns(ctx)
+	if err != nil {
+		return idx, err
+	}
+	for _, column := range columns {
+		idx.columns[column.ID] = column
 	}
 	return idx, nil
 }

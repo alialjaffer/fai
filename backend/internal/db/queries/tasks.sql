@@ -11,18 +11,22 @@ SELECT id, board_id, column_id, title, description_md, priority, due_date, posit
 FROM tasks WHERE id = $1 AND archived = false;
 
 -- name: ListTasks :many
-SELECT DISTINCT t.id, t.board_id, t.column_id, t.title, t.description_md, t.priority, t.due_date, t.position, t.completed_at, t.archived, t.created_at, t.updated_at, t.parent_task_id, t.kind, t.meeting_outcome_id, t.workspace_id, t.ref_num, t.created_by_fai, t.repeat_freq, t.repeat_interval, t.repeat_anchor
+SELECT t.id, t.board_id, t.column_id, t.title, t.description_md, t.priority, t.due_date, t.position, t.completed_at, t.archived, t.created_at, t.updated_at, t.parent_task_id, t.kind, t.meeting_outcome_id, t.workspace_id, t.ref_num, t.created_by_fai, t.repeat_freq, t.repeat_interval, t.repeat_anchor
 FROM tasks t
-LEFT JOIN task_tags tt ON tt.task_id = t.id
-LEFT JOIN tags tg ON tg.id = tt.tag_id
 WHERE t.archived = false
   AND (sqlc.narg('board_id')::bigint IS NULL OR t.board_id = sqlc.narg('board_id'))
   AND (sqlc.narg('column_id')::bigint IS NULL OR t.column_id = sqlc.narg('column_id'))
-  AND (sqlc.narg('tag')::text IS NULL OR tg.name = sqlc.narg('tag'))
+  AND (sqlc.narg('tag')::text IS NULL OR EXISTS (
+       SELECT 1 FROM task_tags tt JOIN tags tg ON tg.id = tt.tag_id
+       WHERE tt.task_id = t.id AND tg.name = sqlc.narg('tag')))
   AND (sqlc.narg('q')::text IS NULL
-       OR t.title ILIKE '%' || sqlc.narg('q') || '%'
-       OR t.description_md ILIKE '%' || sqlc.narg('q') || '%')
+       OR strpos(lower(t.title), lower(sqlc.narg('q')::text)) > 0
+       OR strpos(lower(t.description_md), lower(sqlc.narg('q')::text)) > 0)
 ORDER BY t.column_id, t.position;
+
+-- name: ListOpenTaskOutlines :many
+SELECT id, board_id, column_id, title, priority, due_date, position, completed_at, archived, created_at, updated_at, parent_task_id, kind, meeting_outcome_id, workspace_id, ref_num, created_by_fai, repeat_freq, repeat_interval, repeat_anchor
+FROM tasks WHERE archived = false AND completed_at IS NULL ORDER BY column_id, position;
 
 -- name: ListSubtasks :many
 SELECT id, board_id, column_id, title, description_md, priority, due_date, position, completed_at, archived, created_at, updated_at, parent_task_id, kind, meeting_outcome_id, workspace_id, ref_num, created_by_fai, repeat_freq, repeat_interval, repeat_anchor
@@ -98,3 +102,10 @@ SELECT sqlc.arg(new_task_id), tt.tag_id FROM task_tags tt WHERE tt.task_id = sql
 
 -- name: ClearTaskRepeat :exec
 UPDATE tasks SET repeat_freq = NULL, repeat_interval = NULL, repeat_anchor = NULL, updated_at = now() WHERE id = $1;
+
+-- name: CountTasksForMetrics :many
+SELECT CAST(completed_at IS NOT NULL AS boolean) AS completed, priority,
+       CAST(completed_at IS NULL AND due_date IS NOT NULL AND due_date < sqlc.arg(today)::date AS boolean) AS overdue,
+       count(*) AS count
+FROM tasks WHERE archived = false
+GROUP BY 1, 2, 3;

@@ -3,7 +3,7 @@ package httpapi
 import (
 	"context"
 	"encoding/json"
-	"fmt"
+	"errors"
 	"net/http"
 	"strconv"
 	"time"
@@ -79,7 +79,7 @@ func (s *Server) createTask(w http.ResponseWriter, r *http.Request) {
 	}
 	body.Kind = store.NormalizeKind(body.Kind, body.ParentTaskID != nil)
 	if err := s.validateTaskType(r.Context(), 0, body.Kind, body.ParentTaskID); err != nil {
-		writeError(w, http.StatusBadRequest, err.Error())
+		writeTaskTypeError(w, err)
 		return
 	}
 	change, err := decodeRepeat(body.Repeat)
@@ -140,12 +140,17 @@ func (s *Server) setTaskType(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := s.validateTaskType(r.Context(), id, body.Kind, body.ParentTaskID); err != nil {
-		writeError(w, http.StatusBadRequest, err.Error())
+		writeTaskTypeError(w, err)
 		return
 	}
 	ctx := r.Context()
 	if body.Kind == "arc" {
-		if current, err := s.Store.GetTask(ctx, id); err == nil && current.Repeat != nil {
+		current, err := s.Store.GetTask(ctx, id)
+		if err != nil && !errors.Is(err, store.ErrNotFound) {
+			writeError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		if err == nil && current.Repeat != nil {
 			writeError(w, http.StatusBadRequest, "an arc cannot repeat")
 			return
 		}
@@ -171,28 +176,52 @@ func (s *Server) setTaskType(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, task)
 }
 
+type taskTypeError string
+
+func (e taskTypeError) Error() string { return string(e) }
+
+func writeTaskTypeError(w http.ResponseWriter, err error) {
+	var invalid taskTypeError
+	if errors.As(err, &invalid) {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	writeError(w, http.StatusInternalServerError, err.Error())
+}
+
+func writeTaskLookupError(w http.ResponseWriter, err error) {
+	if errors.Is(err, store.ErrNotFound) {
+		writeError(w, http.StatusNotFound, "task not found")
+		return
+	}
+	writeError(w, http.StatusInternalServerError, err.Error())
+}
+
 // validateTaskType keeps the hierarchy honest: an arc is always top level, a
 // step always has a parent, and a step can hold nested steps but never tasks.
 func (s *Server) validateTaskType(ctx context.Context, taskID int64, kind string, parentID *int64) error {
 	if kind == "arc" && parentID != nil {
-		return fmt.Errorf("an arc cannot have a parent")
+		return taskTypeError("an arc cannot have a parent")
 	}
 	if kind == "step" && parentID == nil {
-		return fmt.Errorf("a step needs a parent")
+		return taskTypeError("a step needs a parent")
 	}
 	if parentID != nil {
 		if *parentID == taskID {
-			return fmt.Errorf("a task cannot be its own parent")
+			return taskTypeError("a task cannot be its own parent")
 		}
 		parent, err := s.Store.GetTask(ctx, *parentID)
+		if errors.Is(err, store.ErrNotFound) {
+			return taskTypeError("parent task not found")
+		}
 		if err != nil {
-			return fmt.Errorf("parent task not found")
+			return err
 		}
 		if kind == "task" && parent.Kind != "arc" {
-			return fmt.Errorf("a task under another task must be a step")
+			return taskTypeError("a task under another task must be a step")
 		}
 		if kind == "step" && parent.Kind == "arc" {
-			return fmt.Errorf("a step belongs to a task, not an arc")
+			return taskTypeError("a step belongs to a task, not an arc")
 		}
 	}
 	if kind == "step" && taskID != 0 {
@@ -201,7 +230,7 @@ func (s *Server) validateTaskType(ctx context.Context, taskID int64, kind string
 			return err
 		}
 		if len(children) > 0 {
-			return fmt.Errorf("a task with children cannot become a step")
+			return taskTypeError("a task with children cannot become a step")
 		}
 	}
 	return nil
@@ -229,7 +258,7 @@ func (s *Server) getTask(w http.ResponseWriter, r *http.Request) {
 	}
 	task, err := s.Store.GetTask(r.Context(), id)
 	if err != nil {
-		writeError(w, http.StatusNotFound, "task not found")
+		writeTaskLookupError(w, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, task)
@@ -267,7 +296,9 @@ func (s *Server) updateTask(w http.ResponseWriter, r *http.Request) {
 				writeError(w, http.StatusBadRequest, "due_date must be a date string or null")
 				return
 			}
-			patch.DueDate = &due
+			if due != "" {
+				patch.DueDate = &due
+			}
 		}
 	}
 	change, err := decodeRepeat(body.Repeat)
@@ -282,7 +313,7 @@ func (s *Server) updateTask(w http.ResponseWriter, r *http.Request) {
 	var current store.Task
 	if taskRepeatNeedsCurrent(patch, change) {
 		if current, err = s.Store.GetTask(r.Context(), id); err != nil {
-			writeError(w, http.StatusNotFound, "task not found")
+			writeTaskLookupError(w, err)
 			return
 		}
 	}
@@ -311,7 +342,7 @@ func (s *Server) restoreTask(w http.ResponseWriter, r *http.Request) {
 	}
 	task, err := s.Store.GetTask(r.Context(), id)
 	if err != nil {
-		writeError(w, http.StatusNotFound, "task not found")
+		writeTaskLookupError(w, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, task)
@@ -351,7 +382,7 @@ func (s *Server) moveTask(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	before, err := s.Store.GetTask(ctx, id)
 	if err != nil {
-		writeError(w, http.StatusNotFound, "task not found")
+		writeTaskLookupError(w, err)
 		return
 	}
 	siblings, err := s.Store.ListTasksByColumnOrdered(ctx, body.ColumnID)
@@ -375,6 +406,7 @@ func (s *Server) moveTask(w http.ResponseWriter, r *http.Request) {
 				writeError(w, http.StatusInternalServerError, err.Error())
 				return
 			}
+			filtered[i].Position = newPos
 		}
 		position, _ = computePosition(filtered, body.AfterTaskID, body.BeforeTaskID)
 	}

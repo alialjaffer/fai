@@ -10,6 +10,16 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+type AgentToken struct {
+	ID          int64              `json:"id"`
+	Name        string             `json:"name"`
+	TokenHash   string             `json:"token_hash"`
+	Prefix      string             `json:"prefix"`
+	WorkspaceID pgtype.Int8        `json:"workspace_id"`
+	CreatedAt   time.Time          `json:"created_at"`
+	LastUsedAt  pgtype.Timestamptz `json:"last_used_at"`
+}
+
 type AiSetting struct {
 	ID        int16     `json:"id"`
 	Provider  string    `json:"provider"`

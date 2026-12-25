@@ -11,6 +11,7 @@ import (
 )
 
 func TestWorkspaceTasksResetKeepsColumnsAndCounter(t *testing.T) {
+	t.Parallel()
 	_, server := newWorkspaceServer(t)
 
 	res := httpGet(t, server.URL+"/api/boards/1/columns")
@@ -72,6 +73,7 @@ func TestWorkspaceTasksResetKeepsColumnsAndCounter(t *testing.T) {
 }
 
 func TestWorkspaceTasksExportImport(t *testing.T) {
+	t.Parallel()
 	_, server := newWorkspaceServer(t)
 
 	res := httpGet(t, server.URL+"/api/boards/1/columns")
@@ -179,6 +181,7 @@ func TestWorkspaceTasksExportImport(t *testing.T) {
 }
 
 func TestWorkspaceTasksImportCreatesMissingBoardAndColumn(t *testing.T) {
+	t.Parallel()
 	_, server := newWorkspaceServer(t)
 
 	body := `{

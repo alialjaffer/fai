@@ -13,6 +13,7 @@ import (
 )
 
 func TestAITaskCreatesTaskFromNaturalLanguage(t *testing.T) {
+	t.Parallel()
 	st, err := lite.New(filepath.Join(t.TempDir(), "fai.db"))
 	if err != nil {
 		t.Fatal(err)
@@ -45,6 +46,7 @@ func TestAITaskCreatesTaskFromNaturalLanguage(t *testing.T) {
 }
 
 func TestAITaskFallsBackToMediumPriority(t *testing.T) {
+	t.Parallel()
 	title, due, priority, repeat, err := parseAITask(`{"title":"Write the report","due_date":"","priority":"urgent"}`)
 	if err != nil {
 		t.Fatal(err)
@@ -55,6 +57,7 @@ func TestAITaskFallsBackToMediumPriority(t *testing.T) {
 }
 
 func TestParseAITaskRepeat(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		name  string
 		reply string

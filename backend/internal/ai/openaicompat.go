@@ -194,7 +194,7 @@ func (p *openAICompatProvider) Transcribe(ctx context.Context, audio []byte, for
 
 	resp, err := p.http.Do(req)
 	if err != nil {
-		return "", fmt.Errorf("ai: transcription request failed")
+		return "", fmt.Errorf("ai: transcription request failed: %w", err)
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode >= 300 {

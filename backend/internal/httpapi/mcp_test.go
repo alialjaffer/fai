@@ -3,6 +3,7 @@ package httpapi
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -97,6 +98,7 @@ func textContent(result *mcp.CallToolResult) string {
 }
 
 func TestMCPRequiresAnAgentKey(t *testing.T) {
+	t.Parallel()
 	ts := newAgentTestServer(t)
 	res, err := http.Get(ts.server.URL + "/mcp")
 	if err != nil {
@@ -109,6 +111,7 @@ func TestMCPRequiresAnAgentKey(t *testing.T) {
 }
 
 func TestMCPTaskLifecycle(t *testing.T) {
+	t.Parallel()
 	ts := newAgentTestServer(t)
 	session := ts.client(t, testAgentSecret)
 
@@ -165,6 +168,7 @@ func TestMCPTaskLifecycle(t *testing.T) {
 }
 
 func TestMCPNotesAndUpcoming(t *testing.T) {
+	t.Parallel()
 	ts := newAgentTestServer(t)
 	session := ts.client(t, testAgentSecret)
 
@@ -198,6 +202,7 @@ func TestMCPNotesAndUpcoming(t *testing.T) {
 }
 
 func TestMCPKeyScopedToWorkspace(t *testing.T) {
+	t.Parallel()
 	ts := newAgentTestServer(t)
 	ctx := context.Background()
 	contextOut := decodeStructured[getContextOut](t, callTool(t, ts.client(t, testAgentSecret), "get_context", map[string]any{}))
@@ -233,6 +238,7 @@ func TestMCPKeyScopedToWorkspace(t *testing.T) {
 }
 
 func TestMCPScopedKeyCannotListEveryWorkspace(t *testing.T) {
+	t.Parallel()
 	ts := newAgentTestServer(t)
 	ctx := context.Background()
 	unscoped := ts.client(t, testAgentSecret)
@@ -253,6 +259,7 @@ func TestMCPScopedKeyCannotListEveryWorkspace(t *testing.T) {
 }
 
 func TestAgentTokenEndpoints(t *testing.T) {
+	t.Parallel()
 	ts := newAgentTestServer(t)
 
 	res := httpGet(t, ts.server.URL+"/api/agent-tokens")
@@ -313,5 +320,62 @@ func TestAgentTokenEndpoints(t *testing.T) {
 		Endpoint: ts.server.URL + "/mcp", HTTPClient: httpClient, DisableStandaloneSSE: true,
 	}, nil); err == nil {
 		t.Fatal("a revoked key still connects")
+	}
+}
+
+type stopEntryFailureStore struct{ store.Store }
+
+func (stopEntryFailureStore) StopEntryForTask(context.Context, int64) (store.TaskTimeEntry, error) {
+	return store.TaskTimeEntry{}, errors.New("database is locked")
+}
+
+func TestStopTimerReportsStoreFailure(t *testing.T) {
+	t.Parallel()
+	st := testStore(t)
+	task := chatTask(t, st, "Timed", "task", nil)
+	handlers, err := auth.ParseAgentTokens("hermes:" + testAgentSecret)
+	if err != nil {
+		t.Fatal(err)
+	}
+	server := httptest.NewServer(NewRouter(&Server{Store: stopEntryFailureStore{st}, AgentTokens: handlers}))
+	t.Cleanup(server.Close)
+	session := agentTestServer{store: st, server: server}.client(t, testAgentSecret)
+
+	result := callTool(t, session, "stop_timer", map[string]any{"task": task.Ref})
+	if !result.IsError {
+		t.Fatal("stop_timer succeeded, want an error")
+	}
+	text := result.Content[0].(*mcp.TextContent).Text
+	if strings.Contains(text, "no timer is running") || !strings.Contains(text, "database is locked") {
+		t.Fatalf("stop_timer error = %q, want the store error", text)
+	}
+}
+
+func TestCreateWorkspaceTrimsTagWhitespace(t *testing.T) {
+	t.Parallel()
+	session := newAgentTestServer(t).client(t, testAgentSecret)
+
+	ws := decodeStructured[mcpWorkspace](t, callTool(t, session, "create_workspace", map[string]any{"name": "Ops", "tag": " ops "}))
+	if ws.Tag != "OPS" {
+		t.Fatalf("stored tag = %q, want %q", ws.Tag, "OPS")
+	}
+}
+
+func TestUpdateTaskRejectsBlankTitle(t *testing.T) {
+	t.Parallel()
+	ts := newAgentTestServer(t)
+	task := chatTask(t, ts.store, "Keep", "task", nil)
+	session := ts.client(t, testAgentSecret)
+
+	result := callTool(t, session, "update_task", map[string]any{"task": task.Ref, "title": "   "})
+	if !result.IsError {
+		t.Fatal("update_task with a blank title succeeded, want an error")
+	}
+	current, err := ts.store.GetTask(context.Background(), task.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if current.Title != "Keep" {
+		t.Fatalf("title = %q, want %q", current.Title, "Keep")
 	}
 }

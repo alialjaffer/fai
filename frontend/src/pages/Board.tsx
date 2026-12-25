@@ -285,7 +285,7 @@ export function Board() {
       : orderedColumns.find((column) => column.is_done)
     if (target) moveTask.mutate({ id: task.id, column_id: target.id })
   }, { enabled: expandedTaskId !== null, preventDefault: true })
-  useHotkeys(['1', '2', '3', '4'], (event) => {
+  useHotkeys(['1', '2', '3'], (event) => {
     if (expandedTaskId === null) return
     const priority = event.key === '1' ? 'low' : event.key === '2' ? 'medium' : 'high'
     updateTask.mutate({ id: expandedTaskId, priority })
@@ -916,7 +916,7 @@ export function Board() {
               ['j / k', 'Next / previous'],
               ['Enter / o', 'Expand or collapse'],
               ['x', 'Toggle done'],
-              ['1 to 4', 'Priority'],
+              ['1 to 3', 'Priority'],
               ['t', 'Timer'],
               ['Backspace', 'Delete'],
               ['c', 'Quick add'],

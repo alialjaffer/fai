@@ -40,3 +40,6 @@ RETURNING id, title, remind_at, task_id, workspace_id, sent, created_at, complet
 -- name: AdvanceReminder :one
 UPDATE reminders SET remind_at = sqlc.arg(remind_at), sent = 0, completed_at = NULL WHERE id = sqlc.arg(id)
 RETURNING id, title, remind_at, task_id, workspace_id, sent, created_at, completed_at, repeat_freq, repeat_interval, repeat_anchor;
+
+-- name: CountPendingReminders :one
+SELECT count(*) FROM reminders WHERE completed_at IS NULL;

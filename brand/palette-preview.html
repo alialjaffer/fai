@@ -915,8 +915,9 @@ function miniMarkup(palette, mode) {
   const tokens = palette.tokens[mode];
   const style = styleString(tokens);
   const column = (name, status) => {
-    const tasks = TASKS.filter((task) => task.column === status).slice(0, 2);
-    return '<div><div class="mini-colhead"><span>' + name + '</span><span>' + tasks.length + '</span></div>' +
+    const all = TASKS.filter((task) => task.column === status);
+    const tasks = all.slice(0, 2);
+    return '<div><div class="mini-colhead"><span>' + name + '</span><span>' + all.length + '</span></div>' +
       tasks.map((task) => '<div class="mini-card"><i class="mini-line w78"></i><i class="mini-line w55"></i><i class="mini-tag"></i></div>').join('') +
     '</div>';
   };

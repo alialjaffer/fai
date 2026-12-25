@@ -43,6 +43,49 @@ func (q *Queries) CopyTaskTags(ctx context.Context, arg CopyTaskTagsParams) erro
 	return err
 }
 
+const countTasksForMetrics = `-- name: CountTasksForMetrics :many
+SELECT CAST(completed_at IS NOT NULL AS INTEGER) AS completed, priority,
+       CAST(completed_at IS NULL AND due_date IS NOT NULL AND due_date < CAST(?1 AS TEXT) AS INTEGER) AS overdue,
+       count(*) AS count
+FROM tasks WHERE archived = 0
+GROUP BY 1, 2, 3
+`
+
+type CountTasksForMetricsRow struct {
+	Completed int64  `json:"completed"`
+	Priority  string `json:"priority"`
+	Overdue   int64  `json:"overdue"`
+	Count     int64  `json:"count"`
+}
+
+func (q *Queries) CountTasksForMetrics(ctx context.Context, today string) ([]CountTasksForMetricsRow, error) {
+	rows, err := q.db.QueryContext(ctx, countTasksForMetrics, today)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []CountTasksForMetricsRow
+	for rows.Next() {
+		var i CountTasksForMetricsRow
+		if err := rows.Scan(
+			&i.Completed,
+			&i.Priority,
+			&i.Overdue,
+			&i.Count,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const createNextRepeatTask = `-- name: CreateNextRepeatTask :one
 INSERT INTO tasks (board_id, column_id, workspace_id, ref_num, title, description_md, priority, due_date, position, parent_task_id, kind, repeat_freq, repeat_interval, repeat_anchor)
 SELECT src.board_id, ?1, src.workspace_id, ?2, src.title, src.description_md, src.priority, CAST(?3 AS TEXT), ?4, src.parent_task_id, src.kind, src.repeat_freq, src.repeat_interval, src.repeat_anchor
@@ -215,6 +258,78 @@ func (q *Queries) GetTask(ctx context.Context, id int64) (Task, error) {
 	return i, err
 }
 
+const listOpenTaskOutlines = `-- name: ListOpenTaskOutlines :many
+SELECT id, board_id, column_id, title, priority, due_date, position, completed_at, archived, created_at, updated_at, parent_task_id, kind, meeting_outcome_id, workspace_id, ref_num, created_by_fai, repeat_freq, repeat_interval, repeat_anchor
+FROM tasks WHERE archived = 0 AND completed_at IS NULL ORDER BY column_id, position
+`
+
+type ListOpenTaskOutlinesRow struct {
+	ID               int64          `json:"id"`
+	BoardID          int64          `json:"board_id"`
+	ColumnID         int64          `json:"column_id"`
+	Title            string         `json:"title"`
+	Priority         string         `json:"priority"`
+	DueDate          sql.NullString `json:"due_date"`
+	Position         float64        `json:"position"`
+	CompletedAt      sql.NullString `json:"completed_at"`
+	Archived         bool           `json:"archived"`
+	CreatedAt        string         `json:"created_at"`
+	UpdatedAt        string         `json:"updated_at"`
+	ParentTaskID     sql.NullInt64  `json:"parent_task_id"`
+	Kind             string         `json:"kind"`
+	MeetingOutcomeID sql.NullInt64  `json:"meeting_outcome_id"`
+	WorkspaceID      int64          `json:"workspace_id"`
+	RefNum           int64          `json:"ref_num"`
+	CreatedByFai     bool           `json:"created_by_fai"`
+	RepeatFreq       sql.NullString `json:"repeat_freq"`
+	RepeatInterval   sql.NullInt64  `json:"repeat_interval"`
+	RepeatAnchor     sql.NullString `json:"repeat_anchor"`
+}
+
+func (q *Queries) ListOpenTaskOutlines(ctx context.Context) ([]ListOpenTaskOutlinesRow, error) {
+	rows, err := q.db.QueryContext(ctx, listOpenTaskOutlines)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListOpenTaskOutlinesRow
+	for rows.Next() {
+		var i ListOpenTaskOutlinesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.BoardID,
+			&i.ColumnID,
+			&i.Title,
+			&i.Priority,
+			&i.DueDate,
+			&i.Position,
+			&i.CompletedAt,
+			&i.Archived,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.ParentTaskID,
+			&i.Kind,
+			&i.MeetingOutcomeID,
+			&i.WorkspaceID,
+			&i.RefNum,
+			&i.CreatedByFai,
+			&i.RepeatFreq,
+			&i.RepeatInterval,
+			&i.RepeatAnchor,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listSubtasks = `-- name: ListSubtasks :many
 SELECT id, board_id, column_id, parent_task_id, kind, meeting_outcome_id, created_by_fai, workspace_id, ref_num, title, description_md, priority, due_date, position, completed_at, archived, created_at, updated_at, repeat_freq, repeat_interval, repeat_anchor FROM tasks WHERE parent_task_id = ? AND archived = 0 ORDER BY created_at
 `
@@ -265,16 +380,16 @@ func (q *Queries) ListSubtasks(ctx context.Context, parentTaskID sql.NullInt64) 
 }
 
 const listTasks = `-- name: ListTasks :many
-SELECT DISTINCT t.id, t.board_id, t.column_id, t.parent_task_id, t.kind, t.meeting_outcome_id, t.created_by_fai, t.workspace_id, t.ref_num, t.title, t.description_md, t.priority, t.due_date, t.position, t.completed_at, t.archived, t.created_at, t.updated_at, t.repeat_freq, t.repeat_interval, t.repeat_anchor FROM tasks t
-LEFT JOIN task_tags tt ON tt.task_id = t.id
-LEFT JOIN tags tg ON tg.id = tt.tag_id
+SELECT t.id, t.board_id, t.column_id, t.parent_task_id, t.kind, t.meeting_outcome_id, t.created_by_fai, t.workspace_id, t.ref_num, t.title, t.description_md, t.priority, t.due_date, t.position, t.completed_at, t.archived, t.created_at, t.updated_at, t.repeat_freq, t.repeat_interval, t.repeat_anchor FROM tasks t
 WHERE t.archived = 0
   AND (CAST(?1 AS INTEGER) IS NULL OR t.board_id = ?1)
   AND (CAST(?2 AS INTEGER) IS NULL OR t.column_id = ?2)
-  AND (CAST(?3 AS TEXT) IS NULL OR tg.name = ?3)
+  AND (CAST(?3 AS TEXT) IS NULL OR EXISTS (
+       SELECT 1 FROM task_tags tt JOIN tags tg ON tg.id = tt.tag_id
+       WHERE tt.task_id = t.id AND tg.name = ?3))
   AND (CAST(?4 AS TEXT) IS NULL
-       OR t.title LIKE '%' || ?4 || '%'
-       OR t.description_md LIKE '%' || ?4 || '%')
+       OR instr(lower(t.title), lower(?4)) > 0
+       OR instr(lower(t.description_md), lower(?4)) > 0)
 ORDER BY t.column_id, t.position
 `
 

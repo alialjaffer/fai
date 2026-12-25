@@ -264,7 +264,7 @@ export function List() {
     enabled: inlineTaskId !== null,
     preventDefault: true,
   })
-  useHotkeys(['1', '2', '3', '4'], (event) => {
+  useHotkeys(['1', '2', '3'], (event) => {
     if (inlineTaskId === null) return
     const priority = event.key === '1' ? 'low' : event.key === '2' ? 'medium' : 'high'
     updateTask.mutate({ id: inlineTaskId, priority })
@@ -914,7 +914,7 @@ export function List() {
               ['Enter / o', 'Expand'],
               ['e', 'Edit title'],
               ['x', 'Toggle done'],
-              ['1 to 4', 'Priority'],
+              ['1 to 3', 'Priority'],
               ['t', 'Timer'],
               ['Backspace', 'Delete'],
               ['c', 'Quick add'],

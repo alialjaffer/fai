@@ -66,10 +66,13 @@ type Store interface {
 
 	// Boards
 	ListBoards(ctx context.Context, workspaceID *int64) ([]Board, error)
+	GetBoard(ctx context.Context, id int64) (Board, error)
 	CreateBoard(ctx context.Context, name string, workspaceID int64) (Board, error)
 	UpdateBoard(ctx context.Context, id int64, name string) (Board, error)
 	DeleteBoard(ctx context.Context, id int64) error
 	ListColumnsByBoard(ctx context.Context, boardID int64) ([]BoardColumn, error)
+	GetColumn(ctx context.Context, id int64) (BoardColumn, error)
+	ListAllColumns(ctx context.Context) ([]BoardColumn, error)
 	CreateColumn(ctx context.Context, boardID int64, name string, position int32, isDone bool) (BoardColumn, error)
 	UpdateColumn(ctx context.Context, boardID, id int64, name string, isDone bool) (BoardColumn, error)
 	ReorderColumns(ctx context.Context, boardID int64, ids []int64) ([]BoardColumn, error)
@@ -86,8 +89,10 @@ type Store interface {
 
 	// Tasks
 	CreateTask(ctx context.Context, p CreateTaskParams) (Task, error)
+	// GetTask returns ErrNotFound when the task does not exist.
 	GetTask(ctx context.Context, id int64) (Task, error)
 	ListTasks(ctx context.Context, p ListTasksParams) ([]Task, error)
+	ListOpenTaskOutlines(ctx context.Context) ([]Task, error)
 	ListSubtasks(ctx context.Context, parentTaskID int64) ([]Task, error)
 	UpdateTask(ctx context.Context, id int64, title, descriptionMd, priority string, dueDate *string) (Task, error)
 	PatchTask(ctx context.Context, id int64, patch TaskPatch) (Task, error)
@@ -119,6 +124,7 @@ type Store interface {
 
 	// Notes
 	ListNotes(ctx context.Context, workspaceID *int64) ([]Note, error)
+	ListNoteTitles(ctx context.Context, limit int64) ([]Note, error)
 	CountNotes(ctx context.Context, workspaceID *int64) (int64, error)
 	GetNote(ctx context.Context, id int64) (Note, error)
 	GetNoteByTitle(ctx context.Context, title string) (Note, error)
@@ -137,6 +143,8 @@ type Store interface {
 
 	// Stats
 	CompletionsByDay(ctx context.Context, from, to string) ([]DayCount, error)
+	CountTasksForMetrics(ctx context.Context, today string) ([]TaskMetricCount, error)
+	CountPendingReminders(ctx context.Context) (int64, error)
 	TimeByDay(ctx context.Context, from, to string) ([]DaySeconds, error)
 
 	// Time entries. StartTimer atomically closes whatever entry is currently

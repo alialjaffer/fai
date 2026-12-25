@@ -61,3 +61,24 @@ func TestSearchIssuesFollowsNextPageToken(t *testing.T) {
 		t.Fatalf("page tokens = %#v", pages)
 	}
 }
+
+func TestSearchByTextRequestsOnlySuggestionFields(t *testing.T) {
+	var fields string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		fields = r.URL.Query().Get("fields")
+		w.Header().Set("Content-Type", "application/json")
+		fmt.Fprint(w, `{"issues":[{"key":"DEV-1","fields":{"summary":"One","status":{"name":"To Do"}}}],"isLast":true}`)
+	}))
+	defer srv.Close()
+
+	issues, err := New(srv.URL, "email", "token").SearchByText("One", "DEV", 25)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(issues) != 1 || issues[0].Key != "DEV-1" || issues[0].Summary != "One" || issues[0].Status != "To Do" {
+		t.Fatalf("issues = %#v", issues)
+	}
+	if fields != "summary,status" {
+		t.Fatalf("fields = %q", fields)
+	}
+}

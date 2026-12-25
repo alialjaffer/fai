@@ -28,6 +28,7 @@ func newScopeStore(t *testing.T) (*lite.Store, store.Workspace) {
 }
 
 func TestAIReminderUsesWorkspace(t *testing.T) {
+	t.Parallel()
 	st, workspace := newScopeStore(t)
 
 	provider := &fakeAI{reply: `{"title":"Reply to Mohammed","remind_at":"2099-01-01T10:00:00Z"}`}
@@ -54,6 +55,7 @@ func TestAIReminderUsesWorkspace(t *testing.T) {
 }
 
 func TestAIReminderRejectsUnknownWorkspace(t *testing.T) {
+	t.Parallel()
 	st, _ := newScopeStore(t)
 
 	provider := &fakeAI{reply: `{"title":"Reply to Mohammed","remind_at":"2099-01-01T10:00:00Z"}`}
@@ -71,6 +73,7 @@ func TestAIReminderRejectsUnknownWorkspace(t *testing.T) {
 }
 
 func TestPendingMeetingOutcomesFilteredByWorkspace(t *testing.T) {
+	t.Parallel()
 	st, workspace := newScopeStore(t)
 
 	ctx := context.Background()

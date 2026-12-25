@@ -11,7 +11,6 @@ import { useActiveWorkspace } from './components/layout/useActiveWorkspace'
 import { useViewTransition } from './components/layout/useViewTransition'
 import { CommandPalette } from './components/CommandPalette'
 import { ThemeController } from './components/ThemeController'
-import { TaskDetailSheet } from './components/board/TaskDetailSheet'
 import { useUIStore } from './store/ui'
 import { useWorkspaceStore } from './store/workspace'
 import { useLiveUpdates } from './lib/live'
@@ -29,6 +28,7 @@ const NoteEditor = lazyPage(() => import('./pages/NoteEditor'), 'NoteEditor')
 const Settings = lazyPage(() => import('./pages/Settings'), 'Settings')
 const Stats = lazyPage(() => import('./pages/Stats'), 'Stats')
 const TaskDetailPage = lazyPage(() => import('./pages/TaskDetailPage'), 'TaskDetailPage')
+const TaskDetailSheet = lazyPage(() => import('./components/board/TaskDetailSheet'), 'TaskDetailSheet')
 
 function RouteFallback() {
   return (
@@ -112,7 +112,9 @@ export function App() {
         </Routes>
         </Suspense>
       </AppShell>
-      <TaskDetailSheet />
+      <Suspense fallback={null}>
+        <TaskDetailSheet />
+      </Suspense>
       <CommandPalette />
       <Toaster />
     </>

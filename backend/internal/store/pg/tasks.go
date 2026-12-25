@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/alialjaffer/fai/backend/internal/db/sqlc"
 	"github.com/alialjaffer/fai/backend/internal/store"
@@ -44,11 +45,10 @@ func (s *Store) CreateTask(ctx context.Context, p store.CreateTaskParams) (store
 	if err != nil {
 		return store.Task{}, err
 	}
-	if err := tx.Commit(ctx); err != nil {
+	if err := s.attachBodyLabels(ctx, tx, t.ID, t.DescriptionMd); err != nil {
 		return store.Task{}, err
 	}
-
-	if err := s.attachBodyLabels(ctx, t.ID, t.DescriptionMd); err != nil {
+	if err := tx.Commit(ctx); err != nil {
 		return store.Task{}, err
 	}
 	tasks := []store.Task{{
@@ -92,6 +92,9 @@ func (s *Store) allocateRef(ctx context.Context, tx pgx.Tx, boardID int64, reque
 
 func (s *Store) GetTask(ctx context.Context, id int64) (store.Task, error) {
 	t, err := s.q.GetTask(ctx, id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return store.Task{}, store.ErrNotFound
+	}
 	if err != nil {
 		return store.Task{}, err
 	}
@@ -131,6 +134,27 @@ func (s *Store) ListTasks(ctx context.Context, p store.ListTasksParams) ([]store
 	return out, nil
 }
 
+func (s *Store) ListOpenTaskOutlines(ctx context.Context) ([]store.Task, error) {
+	rows, err := s.q.ListOpenTaskOutlines(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]store.Task, len(rows))
+	for i, t := range rows {
+		out[i] = store.Task{
+			ID: t.ID, BoardID: t.BoardID, ColumnID: t.ColumnID, WorkspaceID: t.WorkspaceID, RefNum: t.RefNum, Title: t.Title,
+			Priority: t.Priority, DueDate: dateToPtr(t.DueDate),
+			Position: t.Position, ParentTaskID: int8ToPtr(t.ParentTaskID), Kind: t.Kind, MeetingOutcomeID: int8ToPtr(t.MeetingOutcomeID), CreatedByFai: t.CreatedByFai,
+			CompletedAt: tsToPtr(t.CompletedAt), Archived: t.Archived, Tags: []store.Tag{}, CreatedAt: t.CreatedAt, UpdatedAt: t.UpdatedAt,
+			Repeat: repeatRule(t.RepeatFreq, t.RepeatInterval), RepeatAnchor: dateToPtr(t.RepeatAnchor),
+		}
+	}
+	if err := s.attachTags(ctx, out); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (s *Store) ListSubtasks(ctx context.Context, parentTaskID int64) ([]store.Task, error) {
 	rows, err := s.q.ListSubtasks(ctx, ptrToInt8(&parentTaskID))
 	if err != nil {
@@ -157,13 +181,21 @@ func (s *Store) UpdateTask(ctx context.Context, id int64, title, descriptionMd, 
 	if err != nil {
 		return store.Task{}, err
 	}
-	t, err := s.q.UpdateTask(ctx, sqlc.UpdateTaskParams{
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return store.Task{}, err
+	}
+	defer tx.Rollback(ctx)
+	t, err := s.q.WithTx(tx).UpdateTask(ctx, sqlc.UpdateTaskParams{
 		ID: id, Title: title, DescriptionMd: descriptionMd, Priority: priority, DueDate: dd,
 	})
 	if err != nil {
 		return store.Task{}, err
 	}
-	if err := s.attachBodyLabels(ctx, id, descriptionMd); err != nil {
+	if err := s.attachBodyLabels(ctx, tx, id, descriptionMd); err != nil {
+		return store.Task{}, err
+	}
+	if err := tx.Commit(ctx); err != nil {
 		return store.Task{}, err
 	}
 	tasks := []store.Task{{
@@ -188,7 +220,12 @@ func (s *Store) PatchTask(ctx context.Context, id int64, patch store.TaskPatch) 
 	if err != nil {
 		return store.Task{}, err
 	}
-	t, err := s.q.PatchTask(ctx, sqlc.PatchTaskParams{
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return store.Task{}, err
+	}
+	defer tx.Rollback(ctx)
+	t, err := s.q.WithTx(tx).PatchTask(ctx, sqlc.PatchTaskParams{
 		RepeatSet: patch.RepeatSet, RepeatFreq: repeatFreq, RepeatInterval: repeatInterval, RepeatAnchor: repeatAnchor,
 		ID:            id,
 		Title:         ptrToText(patch.Title),
@@ -201,9 +238,12 @@ func (s *Store) PatchTask(ctx context.Context, id int64, patch store.TaskPatch) 
 		return store.Task{}, err
 	}
 	if patch.DescriptionMd != nil {
-		if err := s.attachBodyLabels(ctx, id, t.DescriptionMd); err != nil {
+		if err := s.attachBodyLabels(ctx, tx, id, t.DescriptionMd); err != nil {
 			return store.Task{}, err
 		}
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return store.Task{}, err
 	}
 	tasks := []store.Task{{
 		ID: t.ID, BoardID: t.BoardID, ColumnID: t.ColumnID, WorkspaceID: t.WorkspaceID, RefNum: t.RefNum, Title: t.Title,
@@ -347,27 +387,32 @@ func (s *Store) DeleteTask(ctx context.Context, id int64) error {
 // kept, including ones set through the tag API.
 // shortcut: labels are only ever added, so removing "#label" from a body does
 // not detach the tag; revisit if the UI starts offering label removal from text.
-func (s *Store) attachBodyLabels(ctx context.Context, taskID int64, body string) error {
+type labelQuerier interface {
+	Exec(ctx context.Context, sql string, args ...any) (pgconn.CommandTag, error)
+	QueryRow(ctx context.Context, sql string, args ...any) pgx.Row
+}
+
+func (s *Store) attachBodyLabels(ctx context.Context, q labelQuerier, taskID int64, body string) error {
 	for _, label := range store.ParseBodyLabels(body) {
 		const find = `
 			SELECT id FROM tags
 			WHERE workspace_id = (SELECT workspace_id FROM tasks WHERE id = $1) AND lower(name) = lower($2)
 			ORDER BY id LIMIT 1`
 		var tagID int64
-		err := s.pool.QueryRow(ctx, find, taskID, label).Scan(&tagID)
+		err := q.QueryRow(ctx, find, taskID, label).Scan(&tagID)
 		if errors.Is(err, pgx.ErrNoRows) {
-			if _, err := s.pool.Exec(ctx, `
+			if _, err := q.Exec(ctx, `
 				INSERT INTO tags (workspace_id, name, color)
 				SELECT workspace_id, $2, '#888888' FROM tasks WHERE id = $1
 				ON CONFLICT (workspace_id, name) DO NOTHING`, taskID, label); err != nil {
 				return err
 			}
-			err = s.pool.QueryRow(ctx, find, taskID, label).Scan(&tagID)
+			err = q.QueryRow(ctx, find, taskID, label).Scan(&tagID)
 		}
 		if err != nil {
 			return err
 		}
-		if _, err := s.pool.Exec(ctx, `INSERT INTO task_tags (task_id, tag_id) VALUES ($1, $2) ON CONFLICT DO NOTHING`, taskID, tagID); err != nil {
+		if _, err := q.Exec(ctx, `INSERT INTO task_tags (task_id, tag_id) VALUES ($1, $2) ON CONFLICT DO NOTHING`, taskID, tagID); err != nil {
 			return err
 		}
 	}

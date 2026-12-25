@@ -24,9 +24,11 @@ export function SubtasksPanel({ task }: { task: Task }) {
     if (!value) return
     createSubtask.mutate(
       { board_id: task.board_id, column_id: task.column_id, title: value, kind: childKind },
-      { onError: (error) => toast.error(error.message) },
+      {
+        onSuccess: () => setTitle(''),
+        onError: (error) => toast.error(error.message),
+      },
     )
-    setTitle('')
   }
 
   function toggle(subtask: Task, done: boolean) {

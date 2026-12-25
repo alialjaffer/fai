@@ -725,12 +725,17 @@ export function useAIReminder(workspaceId?: number) {
   })
 }
 
-export function useRunningTime() {
-  return useQuery({
+// Polls only while a timer runs; starts and stops arrive over SSE.
+export function runningTimeOptions() {
+  return {
     queryKey: ['time', 'running'],
     queryFn: () => api.get<TimeEntry | null>('/time/running'),
-    refetchInterval: 30_000,
-  })
+    refetchInterval: (query: { state: { data?: TimeEntry | null } }) => (query.state.data ? 30_000 : false),
+  }
+}
+
+export function useRunningTime() {
+  return useQuery(runningTimeOptions())
 }
 
 export function useStartTime() {

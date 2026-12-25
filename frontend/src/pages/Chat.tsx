@@ -28,6 +28,11 @@ export function Chat() {
   }, [messages, chat.isPending])
 
   useEffect(() => {
+    setMessages([])
+    setPending(null)
+  }, [workspaceId])
+
+  useEffect(() => {
     if (!history?.length) return
     setMessages(
       history.map((message) => ({

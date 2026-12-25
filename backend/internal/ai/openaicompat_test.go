@@ -3,6 +3,7 @@ package ai
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -99,5 +100,18 @@ func TestOpenCodeGoSetsSessionHeader(t *testing.T) {
 	}
 	if text != "ok" {
 		t.Fatalf("text = %q", text)
+	}
+}
+
+func TestTranscribeWrapsRequestError(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {}))
+	defer server.Close()
+	provider := NewProvider(ProviderOpenCodeGo, server.URL, "key", "")
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+
+	_, err := provider.Transcribe(ctx, []byte("audio"), "ogg")
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("err = %v, want it to wrap context.Canceled", err)
 	}
 }

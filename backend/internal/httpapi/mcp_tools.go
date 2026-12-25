@@ -211,10 +211,11 @@ func (s *Server) registerBoardTools(server *mcp.Server) {
 		} else if workspace != nil {
 			return nil, mcpWorkspace{}, fmt.Errorf("this key is scoped to workspace %s, so it cannot create another", workspace.Tag)
 		}
-		if !store.ValidWorkspaceTag(strings.TrimSpace(in.Tag)) {
+		tag := strings.TrimSpace(in.Tag)
+		if !store.ValidWorkspaceTag(tag) {
 			return nil, mcpWorkspace{}, fmt.Errorf("tag must be 3 or 4 letters")
 		}
-		workspace, err := s.Store.CreateWorkspace(ctx, name, in.Tag)
+		workspace, err := s.Store.CreateWorkspace(ctx, name, tag)
 		if err != nil {
 			return nil, mcpWorkspace{}, err
 		}
@@ -257,13 +258,21 @@ func (s *Server) registerBoardTools(server *mcp.Server) {
 
 func (s *Server) boardView(board store.Board, idx index) mcpBoard {
 	view := mcpBoard{ID: board.ID, Name: board.Name, Workspace: idx.workspaceTag(board.WorkspaceID)}
+	var columns []store.BoardColumn
 	for _, column := range idx.columns {
-		if column.BoardID != board.ID {
-			continue
+		if column.BoardID == board.ID {
+			columns = append(columns, column)
 		}
+	}
+	sort.Slice(columns, func(i, j int) bool {
+		if columns[i].Position != columns[j].Position {
+			return columns[i].Position < columns[j].Position
+		}
+		return columns[i].ID < columns[j].ID
+	})
+	for _, column := range columns {
 		view.Columns = append(view.Columns, mcpColumn{ID: column.ID, Name: column.Name, IsDone: column.IsDone})
 	}
-	sort.Slice(view.Columns, func(i, j int) bool { return view.Columns[i].ID < view.Columns[j].ID })
 	return view
 }
 
@@ -643,6 +652,9 @@ func (s *Server) registerTaskTools(server *mcp.Server) {
 			return nil, mcpTask{}, err
 		}
 		patch := store.TaskPatch{Title: trimmedPtr(in.Title), DescriptionMd: in.Description}
+		if patch.Title != nil && *patch.Title == "" {
+			return nil, mcpTask{}, fmt.Errorf("title is required")
+		}
 		if in.Priority != nil {
 			priority := strings.ToLower(strings.TrimSpace(*in.Priority))
 			if priority != "low" && priority != "medium" && priority != "high" {

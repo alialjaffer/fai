@@ -33,6 +33,22 @@ func toBoard(b sqlc.Board) store.Board {
 	return store.Board{ID: b.ID, Name: b.Name, WorkspaceID: b.WorkspaceID, CreatedAt: b.CreatedAt}
 }
 
+func (s *Store) GetBoard(ctx context.Context, id int64) (store.Board, error) {
+	b, err := s.q.GetBoard(ctx, id)
+	if err != nil {
+		return store.Board{}, err
+	}
+	return toBoard(b), nil
+}
+
+func (s *Store) GetColumn(ctx context.Context, id int64) (store.BoardColumn, error) {
+	c, err := s.q.GetColumn(ctx, id)
+	if err != nil {
+		return store.BoardColumn{}, err
+	}
+	return toColumn(c), nil
+}
+
 func (s *Store) ListBoards(ctx context.Context, workspaceID *int64) ([]store.Board, error) {
 	rows, err := s.q.ListBoards(ctx, ptrToInt8(workspaceID))
 	if err != nil {
@@ -81,6 +97,18 @@ func toColumn(c sqlc.BoardColumn) store.BoardColumn {
 
 func (s *Store) ListColumnsByBoard(ctx context.Context, boardID int64) ([]store.BoardColumn, error) {
 	rows, err := s.q.ListColumnsByBoard(ctx, boardID)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]store.BoardColumn, len(rows))
+	for i, r := range rows {
+		out[i] = toColumn(r)
+	}
+	return out, nil
+}
+
+func (s *Store) ListAllColumns(ctx context.Context) ([]store.BoardColumn, error) {
+	rows, err := s.q.ListAllColumns(ctx)
 	if err != nil {
 		return nil, err
 	}

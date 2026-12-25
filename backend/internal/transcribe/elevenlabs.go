@@ -127,9 +127,5 @@ func responseMessage(body []byte) string {
 			return detail.Message
 		}
 	}
-	text := strings.TrimSpace(string(body))
-	if len(text) > 300 {
-		text = text[:300]
-	}
-	return text
+	return truncateBytes(strings.TrimSpace(string(body)), 300)
 }

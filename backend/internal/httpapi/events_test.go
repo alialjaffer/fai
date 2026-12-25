@@ -12,6 +12,7 @@ import (
 )
 
 func TestEventsStreamsSuccessfulMutations(t *testing.T) {
+	t.Parallel()
 	s := &Server{}
 	mux := chi.NewRouter()
 	mux.Use(s.broadcastMutations)

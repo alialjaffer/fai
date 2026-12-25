@@ -3,6 +3,9 @@ SELECT id, title, body_md, task_id, created_at, updated_at, workspace_id FROM no
 WHERE sqlc.narg('workspace_id')::bigint IS NULL OR workspace_id = sqlc.narg('workspace_id')
 ORDER BY updated_at DESC;
 
+-- name: ListNoteTitles :many
+SELECT id, title FROM notes ORDER BY updated_at DESC LIMIT sqlc.arg(row_limit)::bigint;
+
 -- name: GetNote :one
 SELECT id, title, body_md, task_id, created_at, updated_at, workspace_id FROM notes WHERE id = $1;
 
@@ -24,4 +27,4 @@ DELETE FROM notes WHERE id = $1;
 
 -- name: ListBacklinks :many
 SELECT id, title, body_md, task_id, created_at, updated_at, workspace_id
-FROM notes WHERE id != $1 AND body_md ILIKE '%[[' || $2::text || ']]%';
+FROM notes WHERE id != $1 AND strpos(lower(body_md), lower('[[' || $2::text || ']]')) > 0;

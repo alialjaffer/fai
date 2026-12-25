@@ -33,6 +33,23 @@ func ParseBodyLabels(body string) []string {
 	return out
 }
 
+// MentionsRef reports whether text cites ref (such as FAI-1) as a whole reference, so FAI-1 does not match @FAI-12.
+func MentionsRef(text, ref string) bool {
+	token := "@" + strings.ToLower(ref)
+	lower := strings.ToLower(text)
+	for i := 0; ; {
+		j := strings.Index(lower[i:], token)
+		if j < 0 {
+			return false
+		}
+		end := i + j + len(token)
+		if end == len(lower) || lower[end] < '0' || lower[end] > '9' {
+			return true
+		}
+		i = end
+	}
+}
+
 // EscapeLike escapes a literal for use in a LIKE pattern with ESCAPE '\'.
 func EscapeLike(s string) string {
 	s = strings.ReplaceAll(s, `\`, `\\`)

@@ -365,11 +365,11 @@ export function LabelSuggestions({ task }: { task: Task }) {
   }
 
   async function accept(label: string) {
-    dismiss(label)
     try {
       const existing = (allTags ?? []).find((tag) => tag.name.toLowerCase() === label)
       const tag = existing ?? (await createTag.mutateAsync({ name: label }))
       await addTag.mutateAsync(tag.id)
+      dismiss(label)
     } catch (error) {
       toast.error((error as Error).message)
     }

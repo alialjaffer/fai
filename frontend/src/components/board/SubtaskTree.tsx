@@ -1,4 +1,4 @@
-import { Fragment } from 'react'
+import { Fragment, useMemo } from 'react'
 import { Checkbox } from '@/components/ui/checkbox'
 import { useTasks } from '../../api/hooks'
 import { cn } from '@/lib/utils'
@@ -18,13 +18,17 @@ export function SubtaskTree({
   onToggle?: (subtask: Task, done: boolean) => void
 }) {
   const { data: tasks } = useTasks(boardId)
+  const doneColumnIds = useMemo(
+    () => new Set(columns?.filter((column) => column.is_done).map((column) => column.id)),
+    [columns],
+  )
   return (
     <SubtaskRows
       tasks={tasks ?? []}
       parentId={parentId}
       columns={columns}
       onToggle={onToggle}
-      doneColumnId={columns?.find((column) => column.is_done)?.id}
+      doneColumnIds={doneColumnIds}
       depth={0}
     />
   )
@@ -35,14 +39,14 @@ function SubtaskRows({
   parentId,
   columns,
   onToggle,
-  doneColumnId,
+  doneColumnIds,
   depth,
 }: {
   tasks: Task[]
   parentId: number
   columns?: BoardColumn[]
   onToggle?: (subtask: Task, done: boolean) => void
-  doneColumnId?: number
+  doneColumnIds: ReadonlySet<number>
   depth: number
 }) {
   const children = tasks
@@ -52,7 +56,7 @@ function SubtaskRows({
   return (
     <>
       {children.map((subtask) => {
-        const done = Boolean(subtask.completed_at) || subtask.column_id === doneColumnId
+        const done = Boolean(subtask.completed_at) || doneColumnIds.has(subtask.column_id)
         const isStep = normalizeKind(subtask.kind) === 'step'
         return (
           <Fragment key={subtask.id}>
@@ -80,7 +84,7 @@ function SubtaskRows({
               parentId={subtask.id}
               columns={columns}
               onToggle={onToggle}
-              doneColumnId={doneColumnId}
+              doneColumnIds={doneColumnIds}
               depth={depth + 1}
             />
           </Fragment>

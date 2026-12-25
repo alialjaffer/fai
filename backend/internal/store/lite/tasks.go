@@ -135,6 +135,9 @@ func allocateRef(ctx context.Context, tx *sql.Tx, boardID int64, requested *int6
 
 func (s *Store) GetTask(ctx context.Context, id int64) (store.Task, error) {
 	t, err := s.q.GetTask(ctx, id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return store.Task{}, store.ErrNotFound
+	}
 	if err != nil {
 		return store.Task{}, err
 	}
@@ -155,6 +158,26 @@ func (s *Store) ListTasks(ctx context.Context, p store.ListTasksParams) ([]store
 	out := make([]store.Task, len(rows))
 	for i, t := range rows {
 		out[i] = toTask(t)
+	}
+	if err := s.decorateTasks(ctx, out); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (s *Store) ListOpenTaskOutlines(ctx context.Context) ([]store.Task, error) {
+	rows, err := s.q.ListOpenTaskOutlines(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]store.Task, len(rows))
+	for i, t := range rows {
+		out[i] = toTask(sqlitedb.Task{
+			ID: t.ID, BoardID: t.BoardID, ColumnID: t.ColumnID, Title: t.Title, Priority: t.Priority, DueDate: t.DueDate,
+			Position: t.Position, CompletedAt: t.CompletedAt, Archived: t.Archived, CreatedAt: t.CreatedAt, UpdatedAt: t.UpdatedAt,
+			ParentTaskID: t.ParentTaskID, Kind: t.Kind, MeetingOutcomeID: t.MeetingOutcomeID, WorkspaceID: t.WorkspaceID,
+			RefNum: t.RefNum, CreatedByFai: t.CreatedByFai, RepeatFreq: t.RepeatFreq, RepeatInterval: t.RepeatInterval, RepeatAnchor: t.RepeatAnchor,
+		})
 	}
 	if err := s.decorateTasks(ctx, out); err != nil {
 		return nil, err

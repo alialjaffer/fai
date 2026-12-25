@@ -64,6 +64,74 @@ func (q *Queries) CreateColumn(ctx context.Context, arg CreateColumnParams) (Boa
 	return i, err
 }
 
+const getBoard = `-- name: GetBoard :one
+SELECT id, name, workspace_id, created_at FROM boards WHERE id = ?
+`
+
+func (q *Queries) GetBoard(ctx context.Context, id int64) (Board, error) {
+	row := q.db.QueryRowContext(ctx, getBoard, id)
+	var i Board
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.WorkspaceID,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
+const getColumn = `-- name: GetColumn :one
+SELECT id, board_id, name, position, is_done, created_at FROM board_columns WHERE id = ?
+`
+
+func (q *Queries) GetColumn(ctx context.Context, id int64) (BoardColumn, error) {
+	row := q.db.QueryRowContext(ctx, getColumn, id)
+	var i BoardColumn
+	err := row.Scan(
+		&i.ID,
+		&i.BoardID,
+		&i.Name,
+		&i.Position,
+		&i.IsDone,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
+const listAllColumns = `-- name: ListAllColumns :many
+SELECT id, board_id, name, position, is_done, created_at FROM board_columns ORDER BY board_id, position
+`
+
+func (q *Queries) ListAllColumns(ctx context.Context) ([]BoardColumn, error) {
+	rows, err := q.db.QueryContext(ctx, listAllColumns)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []BoardColumn
+	for rows.Next() {
+		var i BoardColumn
+		if err := rows.Scan(
+			&i.ID,
+			&i.BoardID,
+			&i.Name,
+			&i.Position,
+			&i.IsDone,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listBoards = `-- name: ListBoards :many
 SELECT id, name, workspace_id, created_at FROM boards
 WHERE CAST(?1 AS INTEGER) IS NULL OR workspace_id = ?1

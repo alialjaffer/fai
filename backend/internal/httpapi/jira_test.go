@@ -3,6 +3,7 @@ package httpapi
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -73,6 +74,7 @@ const jiraMovedBody = `{"issues":[
 ],"isLast":true}`
 
 func TestJiraImportNestsSubtasks(t *testing.T) {
+	t.Parallel()
 	st, err := lite.New(filepath.Join(t.TempDir(), "fai.db"))
 	if err != nil {
 		t.Fatal(err)
@@ -154,6 +156,7 @@ func TestJiraImportNestsSubtasks(t *testing.T) {
 }
 
 func TestJiraImportOnlyAssignedAndBackfillsCompletion(t *testing.T) {
+	t.Parallel()
 	st, err := lite.New(filepath.Join(t.TempDir(), "fai.db"))
 	if err != nil {
 		t.Fatal(err)
@@ -219,6 +222,7 @@ func TestJiraImportOnlyAssignedAndBackfillsCompletion(t *testing.T) {
 }
 
 func TestJiraImportDescribesAndComments(t *testing.T) {
+	t.Parallel()
 	st, err := lite.New(filepath.Join(t.TempDir(), "fai.db"))
 	if err != nil {
 		t.Fatal(err)
@@ -297,6 +301,7 @@ func TestJiraImportDescribesAndComments(t *testing.T) {
 }
 
 func TestRewriteJiraMentions(t *testing.T) {
+	t.Parallel()
 	refs := map[string]string{"DEV-1": "FAI-4"}
 	resolve := func(key string) (string, bool) {
 		ref, ok := refs[key]
@@ -321,6 +326,7 @@ func TestRewriteJiraMentions(t *testing.T) {
 }
 
 func TestJiraImportLinksMentionedIssues(t *testing.T) {
+	t.Parallel()
 	st, err := lite.New(filepath.Join(t.TempDir(), "fai.db"))
 	if err != nil {
 		t.Fatal(err)
@@ -434,6 +440,7 @@ func (f *jiraFake) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 }
 
 func TestJiraExportTree(t *testing.T) {
+	t.Parallel()
 	st, err := lite.New(filepath.Join(t.TempDir(), "fai.db"))
 	if err != nil {
 		t.Fatal(err)
@@ -568,6 +575,7 @@ func TestJiraExportTree(t *testing.T) {
 }
 
 func TestJiraKindMapping(t *testing.T) {
+	t.Parallel()
 	cases := map[string]string{
 		"Epic": "arc", "epic": "arc",
 		"Sub-task": "step", "Subtask": "step", "sub task": "step",
@@ -581,6 +589,7 @@ func TestJiraKindMapping(t *testing.T) {
 }
 
 func TestJiraImportRejectsConcurrentRun(t *testing.T) {
+	t.Parallel()
 	st, err := lite.New(filepath.Join(t.TempDir(), "fai.db"))
 	if err != nil {
 		t.Fatal(err)
@@ -628,6 +637,7 @@ func TestJiraImportRejectsConcurrentRun(t *testing.T) {
 // TestJiraImportStatusReportsConfiguration keeps the UI able to explain an
 // unconfigured server instead of showing a button that always fails.
 func TestJiraImportStatusReportsConfiguration(t *testing.T) {
+	t.Parallel()
 	for _, configured := range []bool{false, true} {
 		server := &Server{Store: actionTestStore(t)}
 		if configured {
@@ -652,5 +662,97 @@ func TestJiraImportStatusReportsConfiguration(t *testing.T) {
 		if body.Configured != configured {
 			t.Fatalf("configured = %v, want %v", body.Configured, configured)
 		}
+	}
+}
+
+func TestJiraImportDoesNotLinkIssueToItself(t *testing.T) {
+	t.Parallel()
+	st, err := lite.New(filepath.Join(t.TempDir(), "fai.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+
+	searchBody := `{"issues":[
+	  {"key":"DEV-1","fields":{"summary":"First","status":{"name":"To Do"},
+	    "description":"Blocks DEV-2"}},
+	  {"key":"DEV-2","fields":{"summary":"Second","status":{"name":"To Do"},
+	    "description":"Mentions DEV-2 itself"}}
+	],"isLast":true}`
+	jiraServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch {
+		case r.URL.Path == "/rest/api/3/search/jql":
+			w.Write([]byte(searchBody))
+		case strings.HasSuffix(r.URL.Path, "/comment"):
+			w.Write([]byte(`{"comments":[],"total":0}`))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer jiraServer.Close()
+
+	server := httptest.NewServer(NewRouter(&Server{
+		Store:              st,
+		Jira:               jira.New(jiraServer.URL, "me@example.com", "token"),
+		JiraDefaultProject: "DEV",
+	}))
+	defer server.Close()
+
+	waitJiraImport(t, server, `{"board_id":1}`)
+
+	tasks, err := st.ListTasks(context.Background(), store.ListTasksParams{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, task := range tasks {
+		if task.Title == "Second" && task.DescriptionMd != "Mentions DEV-2 itself" {
+			t.Errorf("description = %q, want the self mention left as written", task.DescriptionMd)
+		}
+	}
+}
+
+type boardColumnsFailStore struct {
+	store.Store
+	err error
+}
+
+func (s boardColumnsFailStore) ListColumnsByBoard(context.Context, int64) ([]store.BoardColumn, error) {
+	return nil, s.err
+}
+
+func TestJiraImportReportsColumnLookupError(t *testing.T) {
+	t.Parallel()
+	st, err := lite.New(filepath.Join(t.TempDir(), "fai.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+
+	searchBody := `{"issues":[
+	  {"key":"DEV-1","fields":{"summary":"First","status":{"name":"To Do"}}}
+	],"isLast":true}`
+	jiraServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch {
+		case r.URL.Path == "/rest/api/3/search/jql":
+			w.Write([]byte(searchBody))
+		case strings.HasSuffix(r.URL.Path, "/comment"):
+			w.Write([]byte(`{"comments":[],"total":0}`))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer jiraServer.Close()
+
+	dbErr := errors.New("database is locked")
+	s := &Server{
+		Store:              boardColumnsFailStore{Store: st, err: dbErr},
+		Jira:               jira.New(jiraServer.URL, "me@example.com", "token"),
+		JiraDefaultProject: "DEV",
+	}
+	err = s.runJiraImport(context.Background(), jiraImportBody{BoardID: 1}, &jiraImportState{})
+	if !errors.Is(err, dbErr) {
+		t.Fatalf("err = %v, want the store error", err)
 	}
 }

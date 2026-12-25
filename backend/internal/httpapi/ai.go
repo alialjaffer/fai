@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log"
 	"net/http"
 	"strconv"
 	"strings"
@@ -34,7 +35,7 @@ func (s *Server) aiBreakdown(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	task, err := s.Store.GetTask(ctx, taskID)
 	if err != nil {
-		writeError(w, http.StatusNotFound, "task not found")
+		writeTaskLookupError(w, err)
 		return
 	}
 
@@ -82,7 +83,7 @@ func (s *Server) aiSuggestLabels(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	task, err := s.Store.GetTask(ctx, taskID)
 	if err != nil {
-		writeError(w, http.StatusNotFound, "task not found")
+		writeTaskLookupError(w, err)
 		return
 	}
 
@@ -140,14 +141,17 @@ func (s *Server) aiSuggestLabelsBatch(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	tasks := make([]store.Task, len(body.TaskIDs))
 	errTaskNotFound := errors.New("task not found")
-	g, ctx := errgroup.WithContext(ctx)
+	g, gctx := errgroup.WithContext(ctx)
 	g.SetLimit(8)
 	for i, id := range body.TaskIDs {
 		i, id := i, id
 		g.Go(func() error {
-			task, err := s.Store.GetTask(ctx, id)
-			if err != nil {
+			task, err := s.Store.GetTask(gctx, id)
+			if errors.Is(err, store.ErrNotFound) {
 				return errTaskNotFound
+			}
+			if err != nil {
+				return err
 			}
 			tasks[i] = task
 			return nil
@@ -378,8 +382,9 @@ func (s *Server) confirmChatAction(w http.ResponseWriter, r *http.Request) {
 }
 
 const (
-	maxContextTaskLines = 200
-	maxContextTaskDepth = 3
+	maxContextTaskLines  = 200
+	maxContextTaskDepth  = 3
+	maxContextNoteTitles = 40
 )
 
 // faiContext gives the chat a small, bounded picture of the owner's work. Task
@@ -396,11 +401,11 @@ func (s *Server) faiContext(ctx context.Context) string {
 		return nil
 	})
 	load.Go(func() error {
-		tasks, tasksErr = s.Store.ListTasks(ctx, store.ListTasksParams{})
+		tasks, tasksErr = s.Store.ListOpenTaskOutlines(ctx)
 		return nil
 	})
 	load.Go(func() error {
-		notes, notesErr = s.Store.ListNotes(ctx, nil)
+		notes, notesErr = s.Store.ListNoteTitles(ctx, maxContextNoteTitles)
 		return nil
 	})
 	load.Go(func() error {
@@ -493,6 +498,7 @@ func (s *Server) faiContext(ctx context.Context) string {
 		loadColumns.Go(func() error {
 			columns, err := s.Store.ListColumnsByBoard(ctx, board.ID)
 			if err != nil {
+				log.Printf("ai: list columns for board %d: %v", board.ID, err)
 				return nil
 			}
 			columnLines[i] = "- " + board.Name + ": " + columnNames(columns) + "\n"
@@ -531,10 +537,7 @@ func (s *Server) faiContext(ctx context.Context) string {
 		if len(notes) == 0 {
 			out.WriteString("No notes.\n")
 		}
-		for i, note := range notes {
-			if i == 40 {
-				break
-			}
+		for _, note := range notes {
 			out.WriteString("- ")
 			out.WriteString(note.Title)
 			out.WriteString("\n")

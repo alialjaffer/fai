@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"sort"
 	"strings"
@@ -188,8 +189,11 @@ func (s *Server) registerItemTools(server *mcp.Server) {
 			}
 		}
 		entry, err := s.Store.StopEntryForTask(ctx, task.ID)
-		if err != nil {
+		if errors.Is(err, store.ErrNotFound) {
 			return nil, stopTimerOut{}, fmt.Errorf("no timer is running on @%s", task.Ref)
+		}
+		if err != nil {
+			return nil, stopTimerOut{}, err
 		}
 		s.broadcast("tasks")
 		seconds := int64(0)

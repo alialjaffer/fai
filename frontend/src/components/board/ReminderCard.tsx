@@ -13,7 +13,7 @@ import { cn } from '@/lib/utils'
 import { useCompleteReminder, useDeleteReminder, useUpdateReminder } from '../../api/hooks'
 import type { Reminder, Repeat } from '../../api/types'
 import { formatDueIn, formatTimestamp } from '../../lib/format'
-import { TaskRefText } from '../MarkdownRenderer'
+import { TaskRefText } from '../TaskRefText'
 import { RepeatIndicator, RepeatPicker } from './RepeatPicker'
 
 const SNOOZE_OPTIONS = [

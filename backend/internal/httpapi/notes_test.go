@@ -6,6 +6,7 @@ import (
 )
 
 func TestCountNotesByWorkspace(t *testing.T) {
+	t.Parallel()
 	_, server := newWorkspaceServer(t)
 
 	for _, title := range []string{"One", "Two"} {

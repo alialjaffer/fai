@@ -17,6 +17,8 @@ type Querier interface {
 	CompleteReminder(ctx context.Context, id int64) (Reminder, error)
 	CompletionsByDay(ctx context.Context, arg CompletionsByDayParams) ([]CompletionsByDayRow, error)
 	CopyTaskTags(ctx context.Context, arg CopyTaskTagsParams) error
+	CountPendingReminders(ctx context.Context) (int64, error)
+	CountTasksForMetrics(ctx context.Context, today string) ([]CountTasksForMetricsRow, error)
 	CreateAttachment(ctx context.Context, arg CreateAttachmentParams) (Attachment, error)
 	CreateBoard(ctx context.Context, arg CreateBoardParams) (Board, error)
 	CreateChatMessage(ctx context.Context, arg CreateChatMessageParams) (ChatMessage, error)
@@ -39,6 +41,8 @@ type Querier interface {
 	DeleteTask(ctx context.Context, id int64) error
 	DeleteTaskComment(ctx context.Context, arg DeleteTaskCommentParams) error
 	GetAttachment(ctx context.Context, id int64) (Attachment, error)
+	GetBoard(ctx context.Context, id int64) (Board, error)
+	GetColumn(ctx context.Context, id int64) (BoardColumn, error)
 	GetJiraLinkByKey(ctx context.Context, jiraKey string) (JiraLink, error)
 	GetJiraLinkByTask(ctx context.Context, taskID int64) (JiraLink, error)
 	GetJiraTaskRef(ctx context.Context, jiraKey string) (GetJiraTaskRefRow, error)
@@ -49,6 +53,7 @@ type Querier interface {
 	GetReminder(ctx context.Context, id int64) (Reminder, error)
 	GetRunningEntry(ctx context.Context) (TaskTimeEntry, error)
 	GetTask(ctx context.Context, id int64) (Task, error)
+	ListAllColumns(ctx context.Context) ([]BoardColumn, error)
 	ListAttachmentsByNote(ctx context.Context, dollar_1 int64) ([]Attachment, error)
 	ListAttachmentsByTask(ctx context.Context, dollar_1 int64) ([]Attachment, error)
 	ListBacklinks(ctx context.Context, arg ListBacklinksParams) ([]Note, error)
@@ -60,7 +65,9 @@ type Querier interface {
 	ListEntriesForTask(ctx context.Context, taskID int64) ([]TaskTimeEntry, error)
 	ListJiraLinksByWorkspace(ctx context.Context, workspaceID sql.NullInt64) ([]JiraLink, error)
 	ListMeetingOutcomes(ctx context.Context, arg ListMeetingOutcomesParams) ([]MeetingOutcome, error)
+	ListNoteTitles(ctx context.Context, rowLimit int64) ([]ListNoteTitlesRow, error)
 	ListNotes(ctx context.Context, workspaceID sql.NullInt64) ([]Note, error)
+	ListOpenTaskOutlines(ctx context.Context) ([]ListOpenTaskOutlinesRow, error)
 	ListPendingMeetingOutcomes(ctx context.Context) ([]MeetingOutcome, error)
 	ListReminders(ctx context.Context, workspaceID sql.NullInt64) ([]Reminder, error)
 	ListSubtasks(ctx context.Context, parentTaskID sql.NullInt64) ([]Task, error)

@@ -5,7 +5,10 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"time"
 )
+
+const requestTimeout = 15 * time.Second
 
 type Client struct {
 	baseURL  string
@@ -21,7 +24,7 @@ func New(baseURL, topic, username, password string) *Client {
 	if baseURL == "" || topic == "" {
 		return nil
 	}
-	return &Client{baseURL: baseURL, topic: topic, username: username, password: password, http: &http.Client{}}
+	return &Client{baseURL: baseURL, topic: topic, username: username, password: password, http: &http.Client{Timeout: requestTimeout}}
 }
 
 func (c *Client) Publish(title, message string) error {

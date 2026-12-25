@@ -52,8 +52,12 @@ func (s *Service) Resolve(ctx context.Context, query string, workspaceID *int64)
 		return Lookup{}, nil
 	}
 	if id, err := strconv.ParseInt(query, 10, 64); err == nil {
-		if task, err := s.Store.GetTask(ctx, id); err == nil {
+		task, err := s.Store.GetTask(ctx, id)
+		if err == nil {
 			return Lookup{Task: task}, nil
+		}
+		if !errors.Is(err, store.ErrNotFound) {
+			return Lookup{}, err
 		}
 	}
 	refs, err := s.Store.ResolveRefs(ctx, query, workspaceID)

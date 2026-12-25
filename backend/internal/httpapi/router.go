@@ -20,6 +20,8 @@ import (
 
 type Server struct {
 	Store                store.Store
+	attachmentsMu        sync.Mutex
+	attachmentsInFlight  map[string]int64
 	Jira                 *jira.Client
 	JiraDefaultProject   string
 	JiraStatusColumnMap  map[string]string
@@ -109,9 +111,10 @@ func NewRouter(s *Server) http.Handler {
 	// so the reverse proxy exempts /mcp from Basic auth.
 	mcpHandler := s.mcpHandler()
 	agentAuth := s.AgentTokens.Middleware(s.resolveAgentToken, s.AuthMiddleware)
-	r.With(agentAuth, rateLimitByUser(600, 120)).Handle("/mcp", mcpHandler)
+	mcpLimit := rateLimitByUser(600, 120)
+	r.With(agentAuth, mcpLimit).Handle("/mcp", mcpHandler)
 	// Clients that append a trailing path still reach the same endpoint.
-	r.With(agentAuth, rateLimitByUser(600, 120)).Handle("/mcp/*", mcpHandler)
+	r.With(agentAuth, mcpLimit).Handle("/mcp/*", mcpHandler)
 
 	r.Route("/api", func(r chi.Router) {
 		// Calendar clients cannot complete OIDC; this one route is gated by its

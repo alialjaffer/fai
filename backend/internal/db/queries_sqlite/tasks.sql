@@ -16,17 +16,21 @@ RETURNING *;
 SELECT * FROM tasks WHERE id = ? AND archived = 0;
 
 -- name: ListTasks :many
-SELECT DISTINCT t.* FROM tasks t
-LEFT JOIN task_tags tt ON tt.task_id = t.id
-LEFT JOIN tags tg ON tg.id = tt.tag_id
+SELECT t.* FROM tasks t
 WHERE t.archived = 0
   AND (CAST(sqlc.narg('board_id') AS INTEGER) IS NULL OR t.board_id = sqlc.narg('board_id'))
   AND (CAST(sqlc.narg('column_id') AS INTEGER) IS NULL OR t.column_id = sqlc.narg('column_id'))
-  AND (CAST(sqlc.narg('tag') AS TEXT) IS NULL OR tg.name = sqlc.narg('tag'))
+  AND (CAST(sqlc.narg('tag') AS TEXT) IS NULL OR EXISTS (
+       SELECT 1 FROM task_tags tt JOIN tags tg ON tg.id = tt.tag_id
+       WHERE tt.task_id = t.id AND tg.name = sqlc.narg('tag')))
   AND (CAST(sqlc.narg('q') AS TEXT) IS NULL
-       OR t.title LIKE '%' || sqlc.narg('q') || '%'
-       OR t.description_md LIKE '%' || sqlc.narg('q') || '%')
+       OR instr(lower(t.title), lower(sqlc.narg('q'))) > 0
+       OR instr(lower(t.description_md), lower(sqlc.narg('q'))) > 0)
 ORDER BY t.column_id, t.position;
+
+-- name: ListOpenTaskOutlines :many
+SELECT id, board_id, column_id, title, priority, due_date, position, completed_at, archived, created_at, updated_at, parent_task_id, kind, meeting_outcome_id, workspace_id, ref_num, created_by_fai, repeat_freq, repeat_interval, repeat_anchor
+FROM tasks WHERE archived = 0 AND completed_at IS NULL ORDER BY column_id, position;
 
 -- name: ListSubtasks :many
 SELECT * FROM tasks WHERE parent_task_id = ? AND archived = 0 ORDER BY created_at;
@@ -104,3 +108,10 @@ SELECT sqlc.arg(new_task_id), tt.tag_id FROM task_tags tt WHERE tt.task_id = sql
 
 -- name: ClearTaskRepeat :exec
 UPDATE tasks SET repeat_freq = NULL, repeat_interval = NULL, repeat_anchor = NULL, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?;
+
+-- name: CountTasksForMetrics :many
+SELECT CAST(completed_at IS NOT NULL AS INTEGER) AS completed, priority,
+       CAST(completed_at IS NULL AND due_date IS NOT NULL AND due_date < CAST(sqlc.arg(today) AS TEXT) AS INTEGER) AS overdue,
+       count(*) AS count
+FROM tasks WHERE archived = 0
+GROUP BY 1, 2, 3;

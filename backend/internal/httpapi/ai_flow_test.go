@@ -53,6 +53,7 @@ func (f *fakeAI) Transcribe(context.Context, []byte, string) (string, error) {
 }
 
 func TestNotePlanCreatesParentAndSubtasks(t *testing.T) {
+	t.Parallel()
 	st, err := lite.New(filepath.Join(t.TempDir(), "fai.db"))
 	if err != nil {
 		t.Fatal(err)
@@ -107,6 +108,7 @@ func TestNotePlanCreatesParentAndSubtasks(t *testing.T) {
 }
 
 func TestChatUsesFixedSystemPromptAndRejectsSystemTurns(t *testing.T) {
+	t.Parallel()
 	st, err := lite.New(filepath.Join(t.TempDir(), "fai.db"))
 	if err != nil {
 		t.Fatal(err)
@@ -137,6 +139,7 @@ func TestChatUsesFixedSystemPromptAndRejectsSystemTurns(t *testing.T) {
 }
 
 func TestExtractedTasksUseMeetingDate(t *testing.T) {
+	t.Parallel()
 	st, err := lite.New(filepath.Join(t.TempDir(), "fai.db"))
 	if err != nil {
 		t.Fatal(err)
@@ -208,6 +211,7 @@ func TestExtractedTasksUseMeetingDate(t *testing.T) {
 }
 
 func TestMeetingOutcomeEventLinkAndArcTree(t *testing.T) {
+	t.Parallel()
 	st, err := lite.New(filepath.Join(t.TempDir(), "fai.db"))
 	if err != nil {
 		t.Fatal(err)
@@ -295,6 +299,7 @@ func TestMeetingOutcomeEventLinkAndArcTree(t *testing.T) {
 }
 
 func TestAIReminderCreatesReminder(t *testing.T) {
+	t.Parallel()
 	st, err := lite.New(filepath.Join(t.TempDir(), "fai.db"))
 	if err != nil {
 		t.Fatal(err)
@@ -323,6 +328,7 @@ func TestAIReminderCreatesReminder(t *testing.T) {
 }
 
 func TestChatCreatesTaskFromAction(t *testing.T) {
+	t.Parallel()
 	st, err := lite.New(filepath.Join(t.TempDir(), "fai.db"))
 	if err != nil {
 		t.Fatal(err)
@@ -387,6 +393,7 @@ func TestChatCreatesTaskFromAction(t *testing.T) {
 }
 
 func TestAISuggestLabelsSanitisesOutput(t *testing.T) {
+	t.Parallel()
 	st, err := lite.New(filepath.Join(t.TempDir(), "fai.db"))
 	if err != nil {
 		t.Fatal(err)
@@ -452,6 +459,7 @@ func TestAISuggestLabelsSanitisesOutput(t *testing.T) {
 }
 
 func TestAISuggestLabelsBatch(t *testing.T) {
+	t.Parallel()
 	st, err := lite.New(filepath.Join(t.TempDir(), "fai.db"))
 	if err != nil {
 		t.Fatal(err)
@@ -508,6 +516,7 @@ func TestAISuggestLabelsBatch(t *testing.T) {
 }
 
 func TestAISuggestLabelsUnconfigured(t *testing.T) {
+	t.Parallel()
 	st, err := lite.New(filepath.Join(t.TempDir(), "fai.db"))
 	if err != nil {
 		t.Fatal(err)
@@ -561,6 +570,7 @@ func createAIReminder(t *testing.T, reply string) (store.Reminder, *fakeAI) {
 }
 
 func TestAIReminderCreatesRepeatingReminder(t *testing.T) {
+	t.Parallel()
 	reminder, provider := createAIReminder(t, `{"title":"Send the report","remind_at":"2099-01-05T09:00:00Z","repeat":{"freq":"weekly","interval":2}}`)
 	state := reminder.RepeatState()
 	if state == nil || state.Rule.Freq != "weekly" || state.Rule.Interval != 2 {
@@ -575,6 +585,7 @@ func TestAIReminderCreatesRepeatingReminder(t *testing.T) {
 }
 
 func TestAIReminderWithoutRepeatIsOneOff(t *testing.T) {
+	t.Parallel()
 	reminder, _ := createAIReminder(t, `{"title":"Call Sam","remind_at":"2099-01-05T09:00:00Z","repeat":null}`)
 	if reminder.Repeat != nil {
 		t.Fatalf("repeat = %#v", reminder.Repeat)
@@ -582,6 +593,7 @@ func TestAIReminderWithoutRepeatIsOneOff(t *testing.T) {
 }
 
 func TestAIReminderIgnoresInvalidRepeat(t *testing.T) {
+	t.Parallel()
 	for _, repeat := range []string{
 		`{"freq":"hourly","interval":1}`,
 		`{"freq":"weekly","interval":0}`,
@@ -592,5 +604,41 @@ func TestAIReminderIgnoresInvalidRepeat(t *testing.T) {
 		if reminder.Repeat != nil {
 			t.Errorf("repeat %s created %#v", repeat, reminder.Repeat)
 		}
+	}
+}
+
+type contextCheckingAI struct{ fakeAI }
+
+func (f *contextCheckingAI) Chat(ctx context.Context, system string, messages []ai.ChatMessage) (string, error) {
+	if err := ctx.Err(); err != nil {
+		return "", err
+	}
+	return f.fakeAI.Chat(ctx, system, messages)
+}
+
+func TestAISuggestLabelsBatchChatUsesLiveContext(t *testing.T) {
+	t.Parallel()
+	st, err := lite.New(filepath.Join(t.TempDir(), "fai.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+
+	ctx := context.Background()
+	task, err := st.CreateTask(ctx, store.CreateTaskParams{
+		BoardID: 1, ColumnID: 1, Title: "Call the bank", Priority: "medium", Position: 1,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	provider := &contextCheckingAI{fakeAI{reply: `[["phone"]]`}}
+	server := httptest.NewServer(NewRouter(&Server{Store: st, AI: provider}))
+	defer server.Close()
+
+	res := postJSON(t, server.URL+"/api/ai/labels", fmt.Sprintf(`{"task_ids":[%d]}`, task.ID))
+	defer res.Body.Close()
+	if res.StatusCode != http.StatusOK {
+		t.Fatalf("batch labels status = %d, want 200", res.StatusCode)
 	}
 }

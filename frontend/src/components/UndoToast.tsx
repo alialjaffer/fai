@@ -71,7 +71,9 @@ export function UndoToast({
       role="status"
       className="flex w-[22rem] max-w-[calc(100vw-2rem)] items-center gap-3 rounded-md border bg-popover px-3 py-2 text-sm text-popover-foreground shadow-md"
       onMouseEnter={pause}
-      onMouseLeave={resume}
+      onMouseLeave={(event) => {
+        if (!event.currentTarget.contains(document.activeElement)) resume()
+      }}
       onFocus={pause}
       onBlur={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget as Node | null)) resume()

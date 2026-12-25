@@ -48,6 +48,7 @@ func decodeInto[T any](t *testing.T, res *http.Response) T {
 }
 
 func TestWorkspaceCRUD(t *testing.T) {
+	t.Parallel()
 	_, server := newWorkspaceServer(t)
 
 	res := postJSON(t, server.URL+"/api/workspaces", `{"name":"Dev","tag":"dev"}`)
@@ -118,6 +119,7 @@ func httpGet(t *testing.T, url string) *http.Response {
 }
 
 func TestRenameKeepsOldReferenceResolving(t *testing.T) {
+	t.Parallel()
 	_, server := newWorkspaceServer(t)
 
 	res := postJSON(t, server.URL+"/api/workspaces", `{"name":"Dev","tag":"DEV"}`)
@@ -196,6 +198,7 @@ func TestRenameKeepsOldReferenceResolving(t *testing.T) {
 }
 
 func TestTaskJSONAndReferencesEndpoint(t *testing.T) {
+	t.Parallel()
 	st, server := newWorkspaceServer(t)
 	ctx := context.Background()
 
@@ -258,6 +261,7 @@ func TestTaskJSONAndReferencesEndpoint(t *testing.T) {
 }
 
 func TestExistingSQLiteDatabaseUpgrades(t *testing.T) {
+	t.Parallel()
 	path := filepath.Join(t.TempDir(), "old.db")
 	db, err := sql.Open("sqlite", path)
 	if err != nil {

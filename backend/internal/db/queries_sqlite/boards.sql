@@ -11,6 +11,15 @@ RETURNING *;
 -- name: ListColumnsByBoard :many
 SELECT * FROM board_columns WHERE board_id = ? ORDER BY position;
 
+-- name: ListAllColumns :many
+SELECT * FROM board_columns ORDER BY board_id, position;
+
 -- name: CreateColumn :one
 INSERT INTO board_columns (board_id, name, position, is_done)
 VALUES (?, ?, ?, ?) RETURNING *;
+
+-- name: GetBoard :one
+SELECT * FROM boards WHERE id = ?;
+
+-- name: GetColumn :one
+SELECT * FROM board_columns WHERE id = ?;

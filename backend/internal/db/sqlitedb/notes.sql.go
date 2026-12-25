@@ -93,7 +93,7 @@ func (q *Queries) GetNoteByTitle(ctx context.Context, title string) (Note, error
 
 const listBacklinks = `-- name: ListBacklinks :many
 SELECT id, title, body_md, task_id, workspace_id, created_at, updated_at
-FROM notes WHERE id != ?1 AND body_md LIKE '%[[' || ?2 || ']]%'
+FROM notes WHERE id != ?1 AND instr(lower(body_md), lower('[[' || ?2 || ']]')) > 0
 `
 
 type ListBacklinksParams struct {
@@ -119,6 +119,38 @@ func (q *Queries) ListBacklinks(ctx context.Context, arg ListBacklinksParams) ([
 			&i.CreatedAt,
 			&i.UpdatedAt,
 		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listNoteTitles = `-- name: ListNoteTitles :many
+SELECT id, title FROM notes ORDER BY updated_at DESC LIMIT ?1
+`
+
+type ListNoteTitlesRow struct {
+	ID    int64  `json:"id"`
+	Title string `json:"title"`
+}
+
+func (q *Queries) ListNoteTitles(ctx context.Context, rowLimit int64) ([]ListNoteTitlesRow, error) {
+	rows, err := q.db.QueryContext(ctx, listNoteTitles, rowLimit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListNoteTitlesRow
+	for rows.Next() {
+		var i ListNoteTitlesRow
+		if err := rows.Scan(&i.ID, &i.Title); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

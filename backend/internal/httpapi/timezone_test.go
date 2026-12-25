@@ -6,6 +6,7 @@ import (
 )
 
 func TestResolveLocation(t *testing.T) {
+	t.Parallel()
 	three, huge := 180, 99999
 	tests := []struct {
 		name   string
@@ -35,6 +36,7 @@ func TestResolveLocation(t *testing.T) {
 }
 
 func TestResolveLocationDST(t *testing.T) {
+	t.Parallel()
 	loc := ResolveLocation("America/New_York", nil)
 	before := time.Date(2026, 3, 7, 12, 0, 0, 0, loc)
 	after := time.Date(2026, 3, 9, 12, 0, 0, 0, loc)
