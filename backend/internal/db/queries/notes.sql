@@ -1,5 +1,5 @@
 -- name: ListNotes :many
-SELECT id, title, body_md, task_id, created_at, updated_at, workspace_id FROM notes
+SELECT id, title, left(body_md, 300) AS body_md, task_id, created_at, updated_at, workspace_id FROM notes
 WHERE sqlc.narg('workspace_id')::bigint IS NULL OR workspace_id = sqlc.narg('workspace_id')
 ORDER BY updated_at DESC;
 

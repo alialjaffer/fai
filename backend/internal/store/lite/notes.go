@@ -32,7 +32,7 @@ func (s *Store) ListNotes(ctx context.Context, workspaceID *int64) ([]store.Note
 	}
 	out := make([]store.Note, len(rows))
 	for i, n := range rows {
-		out[i] = toNote(n)
+		out[i] = toNote(sqlitedb.Note{ID: n.ID, Title: n.Title, BodyMd: n.BodyMd, TaskID: n.TaskID, WorkspaceID: n.WorkspaceID, CreatedAt: n.CreatedAt, UpdatedAt: n.UpdatedAt})
 	}
 	return out, nil
 }

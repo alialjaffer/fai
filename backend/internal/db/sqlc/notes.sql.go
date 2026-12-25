@@ -200,7 +200,7 @@ func (q *Queries) ListNoteTitles(ctx context.Context, rowLimit int64) ([]ListNot
 }
 
 const listNotes = `-- name: ListNotes :many
-SELECT id, title, body_md, task_id, created_at, updated_at, workspace_id FROM notes
+SELECT id, title, left(body_md, 300) AS body_md, task_id, created_at, updated_at, workspace_id FROM notes
 WHERE $1::bigint IS NULL OR workspace_id = $1
 ORDER BY updated_at DESC
 `

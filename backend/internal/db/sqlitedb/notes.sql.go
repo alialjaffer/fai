@@ -165,20 +165,30 @@ func (q *Queries) ListNoteTitles(ctx context.Context, rowLimit int64) ([]ListNot
 }
 
 const listNotes = `-- name: ListNotes :many
-SELECT id, title, body_md, task_id, workspace_id, created_at, updated_at FROM notes
+SELECT id, title, substr(body_md, 1, 300) AS body_md, task_id, workspace_id, created_at, updated_at FROM notes
 WHERE CAST(?1 AS INTEGER) IS NULL OR workspace_id = ?1
 ORDER BY updated_at DESC
 `
 
-func (q *Queries) ListNotes(ctx context.Context, workspaceID sql.NullInt64) ([]Note, error) {
+type ListNotesRow struct {
+	ID          int64         `json:"id"`
+	Title       string        `json:"title"`
+	BodyMd      string        `json:"body_md"`
+	TaskID      sql.NullInt64 `json:"task_id"`
+	WorkspaceID int64         `json:"workspace_id"`
+	CreatedAt   string        `json:"created_at"`
+	UpdatedAt   string        `json:"updated_at"`
+}
+
+func (q *Queries) ListNotes(ctx context.Context, workspaceID sql.NullInt64) ([]ListNotesRow, error) {
 	rows, err := q.db.QueryContext(ctx, listNotes, workspaceID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []Note
+	var items []ListNotesRow
 	for rows.Next() {
-		var i Note
+		var i ListNotesRow
 		if err := rows.Scan(
 			&i.ID,
 			&i.Title,
