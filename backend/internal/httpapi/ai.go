@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log"
 	"net/http"
 	"strconv"
 	"strings"
@@ -494,6 +495,7 @@ func (s *Server) faiContext(ctx context.Context) string {
 		loadColumns.Go(func() error {
 			columns, err := s.Store.ListColumnsByBoard(ctx, board.ID)
 			if err != nil {
+				log.Printf("ai: list columns for board %d: %v", board.ID, err)
 				return nil
 			}
 			columnLines[i] = "- " + board.Name + ": " + columnNames(columns) + "\n"

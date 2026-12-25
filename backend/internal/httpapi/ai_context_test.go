@@ -1,8 +1,11 @@
 package httpapi
 
 import (
+	"bytes"
 	"context"
+	"errors"
 	"fmt"
+	"log"
 	"strings"
 	"testing"
 	"time"
@@ -46,5 +49,19 @@ func TestFaiContextOmitsBodiesClosedTasksAndExtraNotes(t *testing.T) {
 	}
 	if noteLines != 40 {
 		t.Fatalf("context lists %d note titles, want 40:\n%s", noteLines, text)
+	}
+}
+
+func TestFaiContextLogsBoardColumnLookupError(t *testing.T) {
+	st := actionTestStore(t)
+	dbErr := errors.New("database is locked")
+	var logs bytes.Buffer
+	previous := log.Writer()
+	log.SetOutput(&logs)
+	t.Cleanup(func() { log.SetOutput(previous) })
+
+	(&Server{Store: boardColumnsFailStore{Store: st, err: dbErr}}).faiContext(context.Background())
+	if !strings.Contains(logs.String(), dbErr.Error()) {
+		t.Fatalf("log = %q, want the column lookup error", logs.String())
 	}
 }
