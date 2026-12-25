@@ -190,12 +190,10 @@ func (s *Server) createTaskFromOutcome(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	columnID := columns[0].ID
-	if body.MarkDone {
-		for _, c := range columns {
-			if c.IsDone {
-				columnID = c.ID
-				break
-			}
+	for _, c := range columns {
+		if c.IsDone == body.MarkDone {
+			columnID = c.ID
+			break
 		}
 	}
 
