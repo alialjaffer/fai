@@ -644,6 +644,9 @@ func (s *Server) registerTaskTools(server *mcp.Server) {
 			return nil, mcpTask{}, err
 		}
 		patch := store.TaskPatch{Title: trimmedPtr(in.Title), DescriptionMd: in.Description}
+		if patch.Title != nil && *patch.Title == "" {
+			return nil, mcpTask{}, fmt.Errorf("title is required")
+		}
 		if in.Priority != nil {
 			priority := strings.ToLower(strings.TrimSpace(*in.Priority))
 			if priority != "low" && priority != "medium" && priority != "high" {

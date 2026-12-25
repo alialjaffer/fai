@@ -360,3 +360,22 @@ func TestCreateWorkspaceTrimsTagWhitespace(t *testing.T) {
 		t.Fatalf("stored tag = %q, want %q", ws.Tag, "OPS")
 	}
 }
+
+func TestUpdateTaskRejectsBlankTitle(t *testing.T) {
+	t.Parallel()
+	ts := newAgentTestServer(t)
+	task := chatTask(t, ts.store, "Keep", "task", nil)
+	session := ts.client(t, testAgentSecret)
+
+	result := callTool(t, session, "update_task", map[string]any{"task": task.Ref, "title": "   "})
+	if !result.IsError {
+		t.Fatal("update_task with a blank title succeeded, want an error")
+	}
+	current, err := ts.store.GetTask(context.Background(), task.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if current.Title != "Keep" {
+		t.Fatalf("title = %q, want %q", current.Title, "Keep")
+	}
+}
