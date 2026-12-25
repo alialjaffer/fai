@@ -375,6 +375,7 @@ func (s *Server) moveTask(w http.ResponseWriter, r *http.Request) {
 				writeError(w, http.StatusInternalServerError, err.Error())
 				return
 			}
+			filtered[i].Position = newPos
 		}
 		position, _ = computePosition(filtered, body.AfterTaskID, body.BeforeTaskID)
 	}
