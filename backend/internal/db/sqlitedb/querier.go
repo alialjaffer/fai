@@ -41,6 +41,8 @@ type Querier interface {
 	DeleteTask(ctx context.Context, id int64) error
 	DeleteTaskComment(ctx context.Context, arg DeleteTaskCommentParams) error
 	GetAttachment(ctx context.Context, id int64) (Attachment, error)
+	GetBoard(ctx context.Context, id int64) (Board, error)
+	GetColumn(ctx context.Context, id int64) (BoardColumn, error)
 	GetJiraLinkByKey(ctx context.Context, jiraKey string) (JiraLink, error)
 	GetJiraLinkByTask(ctx context.Context, taskID int64) (JiraLink, error)
 	GetJiraTaskRef(ctx context.Context, jiraKey string) (GetJiraTaskRefRow, error)

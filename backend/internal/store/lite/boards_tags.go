@@ -15,6 +15,22 @@ func toBoard(b sqlitedb.Board) store.Board {
 	return store.Board{ID: b.ID, Name: b.Name, WorkspaceID: b.WorkspaceID, CreatedAt: t}
 }
 
+func (s *Store) GetBoard(ctx context.Context, id int64) (store.Board, error) {
+	b, err := s.q.GetBoard(ctx, id)
+	if err != nil {
+		return store.Board{}, err
+	}
+	return toBoard(b), nil
+}
+
+func (s *Store) GetColumn(ctx context.Context, id int64) (store.BoardColumn, error) {
+	c, err := s.q.GetColumn(ctx, id)
+	if err != nil {
+		return store.BoardColumn{}, err
+	}
+	return toColumn(c), nil
+}
+
 func (s *Store) ListBoards(ctx context.Context, workspaceID *int64) ([]store.Board, error) {
 	rows, err := s.q.ListBoards(ctx, ptrToNullInt64(workspaceID))
 	if err != nil {

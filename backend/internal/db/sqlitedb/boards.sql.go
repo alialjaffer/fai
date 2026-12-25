@@ -64,6 +64,40 @@ func (q *Queries) CreateColumn(ctx context.Context, arg CreateColumnParams) (Boa
 	return i, err
 }
 
+const getBoard = `-- name: GetBoard :one
+SELECT id, name, workspace_id, created_at FROM boards WHERE id = ?
+`
+
+func (q *Queries) GetBoard(ctx context.Context, id int64) (Board, error) {
+	row := q.db.QueryRowContext(ctx, getBoard, id)
+	var i Board
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.WorkspaceID,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
+const getColumn = `-- name: GetColumn :one
+SELECT id, board_id, name, position, is_done, created_at FROM board_columns WHERE id = ?
+`
+
+func (q *Queries) GetColumn(ctx context.Context, id int64) (BoardColumn, error) {
+	row := q.db.QueryRowContext(ctx, getColumn, id)
+	var i BoardColumn
+	err := row.Scan(
+		&i.ID,
+		&i.BoardID,
+		&i.Name,
+		&i.Position,
+		&i.IsDone,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
 const listAllColumns = `-- name: ListAllColumns :many
 SELECT id, board_id, name, position, is_done, created_at FROM board_columns ORDER BY board_id, position
 `

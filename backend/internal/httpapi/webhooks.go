@@ -29,29 +29,19 @@ func (s *Server) notifyTask(ctx context.Context, event string, task store.Task) 
 }
 
 func (s *Server) boardName(ctx context.Context, boardID int64) string {
-	boards, err := s.Store.ListBoards(ctx, nil)
+	board, err := s.Store.GetBoard(ctx, boardID)
 	if err != nil {
 		return ""
 	}
-	for _, board := range boards {
-		if board.ID == boardID {
-			return board.Name
-		}
-	}
-	return ""
+	return board.Name
 }
 
 func (s *Server) columnName(ctx context.Context, task store.Task) string {
-	columns, err := s.Store.ListColumnsByBoard(ctx, task.BoardID)
+	column, err := s.Store.GetColumn(ctx, task.ColumnID)
 	if err != nil {
 		return ""
 	}
-	for _, column := range columns {
-		if column.ID == task.ColumnID {
-			return column.Name
-		}
-	}
-	return ""
+	return column.Name
 }
 
 func (s *Server) workspaceTag(ctx context.Context, workspaceID int64) string {
