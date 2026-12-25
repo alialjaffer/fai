@@ -66,7 +66,7 @@ type Querier interface {
 	ListJiraLinksByWorkspace(ctx context.Context, workspaceID sql.NullInt64) ([]JiraLink, error)
 	ListMeetingOutcomes(ctx context.Context, arg ListMeetingOutcomesParams) ([]MeetingOutcome, error)
 	ListNoteTitles(ctx context.Context, rowLimit int64) ([]ListNoteTitlesRow, error)
-	ListNotes(ctx context.Context, workspaceID sql.NullInt64) ([]ListNotesRow, error)
+	ListNotes(ctx context.Context, workspaceID sql.NullInt64) ([]Note, error)
 	ListOpenTaskOutlines(ctx context.Context) ([]ListOpenTaskOutlinesRow, error)
 	ListPendingMeetingOutcomes(ctx context.Context) ([]MeetingOutcome, error)
 	ListReminders(ctx context.Context, workspaceID sql.NullInt64) ([]Reminder, error)

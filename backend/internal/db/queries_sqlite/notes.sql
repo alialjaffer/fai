@@ -1,5 +1,5 @@
 -- name: ListNotes :many
-SELECT id, title, substr(body_md, 1, 300) AS body_md, task_id, workspace_id, created_at, updated_at FROM notes
+SELECT id, title, body_md, task_id, workspace_id, created_at, updated_at FROM notes
 WHERE CAST(sqlc.narg('workspace_id') AS INTEGER) IS NULL OR workspace_id = sqlc.narg('workspace_id')
 ORDER BY updated_at DESC;
 
