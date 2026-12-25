@@ -121,6 +121,11 @@ type commentsResponse struct {
 	} `json:"comments"`
 }
 
+const (
+	issueFields   = "summary,description,status,issuetype,parent,subtasks,resolutiondate,created,updated,assignee"
+	suggestFields = "summary,status"
+)
+
 // SearchIssues returns every matching issue, following Jira's nextPageToken
 // pagination. maxResults is the page size (Jira caps it at 100).
 func (c *Client) SearchIssues(jql string, maxResults int) ([]Issue, error) {
@@ -131,7 +136,7 @@ func (c *Client) SearchIssues(jql string, maxResults int) ([]Issue, error) {
 	pageToken := ""
 	seenTokens := map[string]bool{}
 	for {
-		page, next, isLast, err := c.searchIssuesPage(jql, maxResults, pageToken)
+		page, next, isLast, err := c.searchIssuesPage(jql, maxResults, pageToken, issueFields)
 		if err != nil {
 			return nil, err
 		}
@@ -145,11 +150,11 @@ func (c *Client) SearchIssues(jql string, maxResults int) ([]Issue, error) {
 	return issues, nil
 }
 
-func (c *Client) searchIssuesPage(jql string, maxResults int, pageToken string) ([]Issue, string, bool, error) {
+func (c *Client) searchIssuesPage(jql string, maxResults int, pageToken, fields string) ([]Issue, string, bool, error) {
 	params := url.Values{
 		"jql":        {jql},
 		"maxResults": {fmt.Sprint(maxResults)},
-		"fields":     {"summary,description,status,issuetype,parent,subtasks,resolutiondate,created,updated,assignee"},
+		"fields":     {fields},
 	}
 	if pageToken != "" {
 		params.Set("nextPageToken", pageToken)
@@ -296,7 +301,7 @@ func (c *Client) SearchByText(query, projectKey string, maxResults int) ([]Issue
 	if projectKey != "" {
 		jql = fmt.Sprintf(`project = %q AND %s`, projectKey, jql)
 	}
-	issues, _, _, err := c.searchIssuesPage(jql, maxResults, "")
+	issues, _, _, err := c.searchIssuesPage(jql, maxResults, "", suggestFields)
 	return issues, err
 }
 
