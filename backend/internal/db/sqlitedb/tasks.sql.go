@@ -337,13 +337,13 @@ func (q *Queries) ListSubtasks(ctx context.Context, parentTaskID sql.NullInt64) 
 }
 
 const listTasks = `-- name: ListTasks :many
-SELECT DISTINCT t.id, t.board_id, t.column_id, t.parent_task_id, t.kind, t.meeting_outcome_id, t.created_by_fai, t.workspace_id, t.ref_num, t.title, t.description_md, t.priority, t.due_date, t.position, t.completed_at, t.archived, t.created_at, t.updated_at, t.repeat_freq, t.repeat_interval, t.repeat_anchor FROM tasks t
-LEFT JOIN task_tags tt ON tt.task_id = t.id
-LEFT JOIN tags tg ON tg.id = tt.tag_id
+SELECT t.id, t.board_id, t.column_id, t.parent_task_id, t.kind, t.meeting_outcome_id, t.created_by_fai, t.workspace_id, t.ref_num, t.title, t.description_md, t.priority, t.due_date, t.position, t.completed_at, t.archived, t.created_at, t.updated_at, t.repeat_freq, t.repeat_interval, t.repeat_anchor FROM tasks t
 WHERE t.archived = 0
   AND (CAST(?1 AS INTEGER) IS NULL OR t.board_id = ?1)
   AND (CAST(?2 AS INTEGER) IS NULL OR t.column_id = ?2)
-  AND (CAST(?3 AS TEXT) IS NULL OR tg.name = ?3)
+  AND (CAST(?3 AS TEXT) IS NULL OR EXISTS (
+       SELECT 1 FROM task_tags tt JOIN tags tg ON tg.id = tt.tag_id
+       WHERE tt.task_id = t.id AND tg.name = ?3))
   AND (CAST(?4 AS TEXT) IS NULL
        OR t.title LIKE '%' || ?4 || '%'
        OR t.description_md LIKE '%' || ?4 || '%')

@@ -425,14 +425,14 @@ func (q *Queries) ListSubtasks(ctx context.Context, parentTaskID pgtype.Int8) ([
 }
 
 const listTasks = `-- name: ListTasks :many
-SELECT DISTINCT t.id, t.board_id, t.column_id, t.title, t.description_md, t.priority, t.due_date, t.position, t.completed_at, t.archived, t.created_at, t.updated_at, t.parent_task_id, t.kind, t.meeting_outcome_id, t.workspace_id, t.ref_num, t.created_by_fai, t.repeat_freq, t.repeat_interval, t.repeat_anchor
+SELECT t.id, t.board_id, t.column_id, t.title, t.description_md, t.priority, t.due_date, t.position, t.completed_at, t.archived, t.created_at, t.updated_at, t.parent_task_id, t.kind, t.meeting_outcome_id, t.workspace_id, t.ref_num, t.created_by_fai, t.repeat_freq, t.repeat_interval, t.repeat_anchor
 FROM tasks t
-LEFT JOIN task_tags tt ON tt.task_id = t.id
-LEFT JOIN tags tg ON tg.id = tt.tag_id
 WHERE t.archived = false
   AND ($1::bigint IS NULL OR t.board_id = $1)
   AND ($2::bigint IS NULL OR t.column_id = $2)
-  AND ($3::text IS NULL OR tg.name = $3)
+  AND ($3::text IS NULL OR EXISTS (
+       SELECT 1 FROM task_tags tt JOIN tags tg ON tg.id = tt.tag_id
+       WHERE tt.task_id = t.id AND tg.name = $3))
   AND ($4::text IS NULL
        OR t.title ILIKE '%' || $4 || '%'
        OR t.description_md ILIKE '%' || $4 || '%')

@@ -16,13 +16,13 @@ RETURNING *;
 SELECT * FROM tasks WHERE id = ? AND archived = 0;
 
 -- name: ListTasks :many
-SELECT DISTINCT t.* FROM tasks t
-LEFT JOIN task_tags tt ON tt.task_id = t.id
-LEFT JOIN tags tg ON tg.id = tt.tag_id
+SELECT t.* FROM tasks t
 WHERE t.archived = 0
   AND (CAST(sqlc.narg('board_id') AS INTEGER) IS NULL OR t.board_id = sqlc.narg('board_id'))
   AND (CAST(sqlc.narg('column_id') AS INTEGER) IS NULL OR t.column_id = sqlc.narg('column_id'))
-  AND (CAST(sqlc.narg('tag') AS TEXT) IS NULL OR tg.name = sqlc.narg('tag'))
+  AND (CAST(sqlc.narg('tag') AS TEXT) IS NULL OR EXISTS (
+       SELECT 1 FROM task_tags tt JOIN tags tg ON tg.id = tt.tag_id
+       WHERE tt.task_id = t.id AND tg.name = sqlc.narg('tag')))
   AND (CAST(sqlc.narg('q') AS TEXT) IS NULL
        OR t.title LIKE '%' || sqlc.narg('q') || '%'
        OR t.description_md LIKE '%' || sqlc.narg('q') || '%')
