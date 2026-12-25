@@ -13,6 +13,7 @@ import (
 )
 
 func TestBoardAndColumnEditing(t *testing.T) {
+	t.Parallel()
 	_, server := newWorkspaceServer(t)
 
 	res := patchJSON(t, server.URL+"/api/boards/1", `{"name":"Renamed"}`)
@@ -68,6 +69,7 @@ func TestBoardAndColumnEditing(t *testing.T) {
 }
 
 func TestDeleteBoardCascades(t *testing.T) {
+	t.Parallel()
 	st, err := lite.New(filepath.Join(t.TempDir(), "fai.db"))
 	if err != nil {
 		t.Fatal(err)

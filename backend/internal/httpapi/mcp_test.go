@@ -97,6 +97,7 @@ func textContent(result *mcp.CallToolResult) string {
 }
 
 func TestMCPRequiresAnAgentKey(t *testing.T) {
+	t.Parallel()
 	ts := newAgentTestServer(t)
 	res, err := http.Get(ts.server.URL + "/mcp")
 	if err != nil {
@@ -109,6 +110,7 @@ func TestMCPRequiresAnAgentKey(t *testing.T) {
 }
 
 func TestMCPTaskLifecycle(t *testing.T) {
+	t.Parallel()
 	ts := newAgentTestServer(t)
 	session := ts.client(t, testAgentSecret)
 
@@ -165,6 +167,7 @@ func TestMCPTaskLifecycle(t *testing.T) {
 }
 
 func TestMCPNotesAndUpcoming(t *testing.T) {
+	t.Parallel()
 	ts := newAgentTestServer(t)
 	session := ts.client(t, testAgentSecret)
 
@@ -198,6 +201,7 @@ func TestMCPNotesAndUpcoming(t *testing.T) {
 }
 
 func TestMCPKeyScopedToWorkspace(t *testing.T) {
+	t.Parallel()
 	ts := newAgentTestServer(t)
 	ctx := context.Background()
 	contextOut := decodeStructured[getContextOut](t, callTool(t, ts.client(t, testAgentSecret), "get_context", map[string]any{}))
@@ -233,6 +237,7 @@ func TestMCPKeyScopedToWorkspace(t *testing.T) {
 }
 
 func TestMCPScopedKeyCannotListEveryWorkspace(t *testing.T) {
+	t.Parallel()
 	ts := newAgentTestServer(t)
 	ctx := context.Background()
 	unscoped := ts.client(t, testAgentSecret)
@@ -253,6 +258,7 @@ func TestMCPScopedKeyCannotListEveryWorkspace(t *testing.T) {
 }
 
 func TestAgentTokenEndpoints(t *testing.T) {
+	t.Parallel()
 	ts := newAgentTestServer(t)
 
 	res := httpGet(t, ts.server.URL+"/api/agent-tokens")

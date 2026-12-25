@@ -42,6 +42,7 @@ func createTaskHTTP(t *testing.T, server string, body string) store.Task {
 }
 
 func TestReminderRepeatIsValidatedAndAlwaysPresent(t *testing.T) {
+	t.Parallel()
 	_, server := newWorkspaceServer(t)
 
 	plain := postJSON(t, server.URL+"/api/reminders", `{"title":"Plain","remind_at":"2026-03-01T09:00:00Z"}`)
@@ -70,6 +71,7 @@ func TestReminderRepeatIsValidatedAndAlwaysPresent(t *testing.T) {
 }
 
 func TestReminderPatchSetsKeepsAndClearsRepeat(t *testing.T) {
+	t.Parallel()
 	st, server := newWorkspaceServer(t)
 	ctx := context.Background()
 	anchor := time.Date(2026, 3, 1, 9, 0, 0, 0, time.UTC)
@@ -112,6 +114,7 @@ func TestReminderPatchSetsKeepsAndClearsRepeat(t *testing.T) {
 }
 
 func TestCompletingRepeatingReminderMovesItForward(t *testing.T) {
+	t.Parallel()
 	_, server := newWorkspaceServer(t)
 	past := time.Now().UTC().Add(-3 * 24 * time.Hour).Truncate(time.Second)
 
@@ -138,6 +141,7 @@ func TestCompletingRepeatingReminderMovesItForward(t *testing.T) {
 }
 
 func TestReminderRepeatReachesFutureOccurrenceForEarlyCompletion(t *testing.T) {
+	t.Parallel()
 	_, server := newWorkspaceServer(t)
 	future := time.Now().UTC().Add(5 * time.Hour).Truncate(time.Second)
 
@@ -159,6 +163,7 @@ func dateString(t time.Time) string {
 }
 
 func TestTaskRepeatRules(t *testing.T) {
+	t.Parallel()
 	st, server := newWorkspaceServer(t)
 	ctx := context.Background()
 	todo := strconv.FormatInt(columnID(t, st, "To Do"), 10)
@@ -264,6 +269,7 @@ func tagTask(t *testing.T, st store.Store, taskID int64, names ...string) {
 }
 
 func TestMovingRepeatingTaskToDoneCreatesExactlyOneNext(t *testing.T) {
+	t.Parallel()
 	st, server := newWorkspaceServer(t)
 	todoID, doneID := columnID(t, st, "To Do"), columnID(t, st, "Done")
 	todo := strconv.FormatInt(todoID, 10)
@@ -311,6 +317,7 @@ func TestMovingRepeatingTaskToDoneCreatesExactlyOneNext(t *testing.T) {
 }
 
 func TestNextTaskFollowsTheDueDateWhenItIsInTheFuture(t *testing.T) {
+	t.Parallel()
 	st, server := newWorkspaceServer(t)
 	todo := strconv.FormatInt(columnID(t, st, "To Do"), 10)
 	due := dateString(today().AddDate(0, 0, 3))
@@ -327,6 +334,7 @@ func TestNextTaskFollowsTheDueDateWhenItIsInTheFuture(t *testing.T) {
 }
 
 func TestMovingOtherTasksCreatesNothing(t *testing.T) {
+	t.Parallel()
 	st, server := newWorkspaceServer(t)
 	ctx := context.Background()
 	todoID, doneID := columnID(t, st, "To Do"), columnID(t, st, "Done")
@@ -347,6 +355,7 @@ func TestMovingOtherTasksCreatesNothing(t *testing.T) {
 }
 
 func TestWorkspaceExportImportKeepsRepeat(t *testing.T) {
+	t.Parallel()
 	st, server := newWorkspaceServer(t)
 	todo := strconv.FormatInt(columnID(t, st, "To Do"), 10)
 	createTaskHTTP(t, server.URL, `{"board_id":1,"column_id":`+todo+`,"title":"Bins","due_date":"2026-03-10","repeat":{"freq":"weekly","interval":2}}`)

@@ -40,6 +40,7 @@ func runChatAction(t *testing.T, server *Server, reply string) (ChatOutcome, str
 }
 
 func TestFaiContextShowsChildrenAndReminders(t *testing.T) {
+	t.Parallel()
 	st := actionTestStore(t)
 	ctx := context.Background()
 	arc := chatTask(t, st, "Homelab", "arc", nil)
@@ -62,6 +63,7 @@ func TestFaiContextShowsChildrenAndReminders(t *testing.T) {
 }
 
 func TestChatUpdateTaskPatchesOnlyNamedFields(t *testing.T) {
+	t.Parallel()
 	st := actionTestStore(t)
 	task := chatTask(t, st, "Renew the domain", "", nil)
 	server := &Server{Store: st}
@@ -82,6 +84,7 @@ func TestChatUpdateTaskPatchesOnlyNamedFields(t *testing.T) {
 }
 
 func TestChatConfirmRevalidatesClientActions(t *testing.T) {
+	t.Parallel()
 	st := actionTestStore(t)
 	task := chatTask(t, st, "Renew the domain", "", nil)
 	priority := "critical"
@@ -94,6 +97,7 @@ func TestChatConfirmRevalidatesClientActions(t *testing.T) {
 }
 
 func TestChatCompleteAndDeleteTask(t *testing.T) {
+	t.Parallel()
 	st := actionTestStore(t)
 	ctx := context.Background()
 	task := chatTask(t, st, "Renew the domain", "", nil)
@@ -113,6 +117,7 @@ func TestChatCompleteAndDeleteTask(t *testing.T) {
 }
 
 func TestChatTagTaskCreatesAndRemovesTags(t *testing.T) {
+	t.Parallel()
 	st := actionTestStore(t)
 	ctx := context.Background()
 	task := chatTask(t, st, "Renew the domain", "", nil)
@@ -134,6 +139,7 @@ func TestChatTagTaskCreatesAndRemovesTags(t *testing.T) {
 }
 
 func TestChatCommentTask(t *testing.T) {
+	t.Parallel()
 	st := actionTestStore(t)
 	task := chatTask(t, st, "Renew the domain", "", nil)
 	runChatAction(t, (&Server{Store: st}), `ACTION: {"type":"comment_task","task":"@`+task.Ref+`","body":"Registrar raised the price."}`)
@@ -147,6 +153,7 @@ func TestChatCommentTask(t *testing.T) {
 }
 
 func TestChatLogTime(t *testing.T) {
+	t.Parallel()
 	st := actionTestStore(t)
 	ctx := context.Background()
 	task := chatTask(t, st, "Renew the domain", "", nil)
@@ -180,6 +187,7 @@ func TestChatLogTime(t *testing.T) {
 }
 
 func TestChatReminderActions(t *testing.T) {
+	t.Parallel()
 	st := actionTestStore(t)
 	ctx := context.Background()
 	reminder, err := st.CreateReminder(ctx, "Call the dentist", time.Date(2026, 11, 12, 9, 0, 0, 0, time.UTC), nil, 0, nil)
@@ -209,6 +217,7 @@ func TestChatReminderActions(t *testing.T) {
 }
 
 func TestChatNoteActions(t *testing.T) {
+	t.Parallel()
 	st := actionTestStore(t)
 	ctx := context.Background()
 	server := &Server{Store: st}
@@ -234,6 +243,7 @@ func TestChatNoteActions(t *testing.T) {
 }
 
 func TestArcSummaryListsEveryTask(t *testing.T) {
+	t.Parallel()
 	got := arcSummary("Arc", []chatTaskSpec{{Title: "A", Steps: []string{"x", " ", "y"}}, {Title: "B"}})
 	want := "Create arc \"Arc\" with these 2 tasks?\n1. A (2 steps)\n2. B"
 	if got != want {
@@ -242,6 +252,7 @@ func TestArcSummaryListsEveryTask(t *testing.T) {
 }
 
 func TestChatTimerActions(t *testing.T) {
+	t.Parallel()
 	st := actionTestStore(t)
 	ctx := context.Background()
 	first := chatTask(t, st, "Renew the domain", "", nil)

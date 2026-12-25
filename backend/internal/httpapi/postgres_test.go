@@ -69,6 +69,7 @@ func postgresStore(t *testing.T, base string) store.Store {
 }
 
 func TestPostgresMigrationsAreIdempotent(t *testing.T) {
+	t.Parallel()
 	base := os.Getenv("FAI_TEST_DATABASE_URL")
 	if base == "" {
 		t.Skip("set FAI_TEST_DATABASE_URL to run Postgres migrations")

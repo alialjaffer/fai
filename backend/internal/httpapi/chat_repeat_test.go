@@ -26,6 +26,7 @@ func chatQuestion(t *testing.T, server *Server, reply string) ChatOutcome {
 }
 
 func TestChatCreatesRepeatingReminder(t *testing.T) {
+	t.Parallel()
 	st := actionTestStore(t)
 	ctx := context.Background()
 	server := &Server{Store: st}
@@ -49,6 +50,7 @@ func TestChatCreatesRepeatingReminder(t *testing.T) {
 }
 
 func TestChatUpdateReminderRepeat(t *testing.T) {
+	t.Parallel()
 	st := actionTestStore(t)
 	ctx := context.Background()
 	anchor := time.Date(2026, 11, 12, 9, 0, 0, 0, time.UTC)
@@ -86,6 +88,7 @@ func TestChatUpdateReminderRepeat(t *testing.T) {
 }
 
 func TestChatCompleteRepeatingReminderNamesNextTime(t *testing.T) {
+	t.Parallel()
 	st := actionTestStore(t)
 	ctx := context.Background()
 	anchor := time.Now().UTC().Add(-48 * time.Hour).Truncate(time.Minute)
@@ -110,6 +113,7 @@ func TestChatCompleteRepeatingReminderNamesNextTime(t *testing.T) {
 }
 
 func TestChatCreatesAndUpdatesRepeatingTasks(t *testing.T) {
+	t.Parallel()
 	st := actionTestStore(t)
 	ctx := context.Background()
 	server := &Server{Store: st}
@@ -164,6 +168,7 @@ func TestChatCreatesAndUpdatesRepeatingTasks(t *testing.T) {
 }
 
 func TestChatCompletingRepeatingTaskCreatesNext(t *testing.T) {
+	t.Parallel()
 	st := actionTestStore(t)
 	ctx := context.Background()
 	due := dateString(today().AddDate(0, 0, 2))
@@ -196,6 +201,7 @@ func TestChatCompletingRepeatingTaskCreatesNext(t *testing.T) {
 }
 
 func TestFaiContextShowsRepeats(t *testing.T) {
+	t.Parallel()
 	st := actionTestStore(t)
 	ctx := context.Background()
 	due := "2026-11-16"

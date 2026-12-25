@@ -25,6 +25,7 @@ func (c *columnReadCounter) ListAllColumns(ctx context.Context) ([]store.BoardCo
 }
 
 func TestLoadIndexReadsAllColumnsInOneQuery(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	st := testStore(t)
 	ws, err := st.CreateWorkspace(ctx, "Dev", "DEV")

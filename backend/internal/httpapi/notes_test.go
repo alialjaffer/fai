@@ -9,6 +9,7 @@ import (
 )
 
 func TestCountNotesByWorkspace(t *testing.T) {
+	t.Parallel()
 	_, server := newWorkspaceServer(t)
 
 	for _, title := range []string{"One", "Two"} {
@@ -33,6 +34,7 @@ func TestCountNotesByWorkspace(t *testing.T) {
 }
 
 func TestListNotesReturnsBodyExcerptAndGetReturnsFullBody(t *testing.T) {
+	t.Parallel()
 	st, server := newWorkspaceServer(t)
 	body := strings.Repeat("a", 1000)
 	note, err := st.CreateNote(context.Background(), "Long", body, nil, 1)

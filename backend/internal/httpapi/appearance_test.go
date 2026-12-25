@@ -12,6 +12,7 @@ import (
 )
 
 func TestAppearancePersistsAndValidates(t *testing.T) {
+	t.Parallel()
 	path := filepath.Join(t.TempDir(), "fai.db")
 	st, err := lite.New(path)
 	if err != nil {

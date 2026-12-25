@@ -73,6 +73,7 @@ const jiraMovedBody = `{"issues":[
 ],"isLast":true}`
 
 func TestJiraImportNestsSubtasks(t *testing.T) {
+	t.Parallel()
 	st, err := lite.New(filepath.Join(t.TempDir(), "fai.db"))
 	if err != nil {
 		t.Fatal(err)
@@ -154,6 +155,7 @@ func TestJiraImportNestsSubtasks(t *testing.T) {
 }
 
 func TestJiraImportOnlyAssignedAndBackfillsCompletion(t *testing.T) {
+	t.Parallel()
 	st, err := lite.New(filepath.Join(t.TempDir(), "fai.db"))
 	if err != nil {
 		t.Fatal(err)
@@ -219,6 +221,7 @@ func TestJiraImportOnlyAssignedAndBackfillsCompletion(t *testing.T) {
 }
 
 func TestJiraImportDescribesAndComments(t *testing.T) {
+	t.Parallel()
 	st, err := lite.New(filepath.Join(t.TempDir(), "fai.db"))
 	if err != nil {
 		t.Fatal(err)
@@ -297,6 +300,7 @@ func TestJiraImportDescribesAndComments(t *testing.T) {
 }
 
 func TestRewriteJiraMentions(t *testing.T) {
+	t.Parallel()
 	refs := map[string]string{"DEV-1": "FAI-4"}
 	resolve := func(key string) (string, bool) {
 		ref, ok := refs[key]
@@ -321,6 +325,7 @@ func TestRewriteJiraMentions(t *testing.T) {
 }
 
 func TestJiraImportLinksMentionedIssues(t *testing.T) {
+	t.Parallel()
 	st, err := lite.New(filepath.Join(t.TempDir(), "fai.db"))
 	if err != nil {
 		t.Fatal(err)
@@ -434,6 +439,7 @@ func (f *jiraFake) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 }
 
 func TestJiraExportTree(t *testing.T) {
+	t.Parallel()
 	st, err := lite.New(filepath.Join(t.TempDir(), "fai.db"))
 	if err != nil {
 		t.Fatal(err)
@@ -568,6 +574,7 @@ func TestJiraExportTree(t *testing.T) {
 }
 
 func TestJiraKindMapping(t *testing.T) {
+	t.Parallel()
 	cases := map[string]string{
 		"Epic": "arc", "epic": "arc",
 		"Sub-task": "step", "Subtask": "step", "sub task": "step",
@@ -581,6 +588,7 @@ func TestJiraKindMapping(t *testing.T) {
 }
 
 func TestJiraImportRejectsConcurrentRun(t *testing.T) {
+	t.Parallel()
 	st, err := lite.New(filepath.Join(t.TempDir(), "fai.db"))
 	if err != nil {
 		t.Fatal(err)
@@ -628,6 +636,7 @@ func TestJiraImportRejectsConcurrentRun(t *testing.T) {
 // TestJiraImportStatusReportsConfiguration keeps the UI able to explain an
 // unconfigured server instead of showing a button that always fails.
 func TestJiraImportStatusReportsConfiguration(t *testing.T) {
+	t.Parallel()
 	for _, configured := range []bool{false, true} {
 		server := &Server{Store: actionTestStore(t)}
 		if configured {

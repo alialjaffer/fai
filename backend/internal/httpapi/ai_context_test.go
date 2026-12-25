@@ -11,6 +11,7 @@ import (
 )
 
 func TestFaiContextOmitsBodiesClosedTasksAndExtraNotes(t *testing.T) {
+	t.Parallel()
 	st := actionTestStore(t)
 	ctx := context.Background()
 	body := "BODY_MARKER " + strings.Repeat("x", 500)

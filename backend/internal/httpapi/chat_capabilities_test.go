@@ -3,6 +3,7 @@ package httpapi
 import "testing"
 
 func TestChatCapabilitiesCoverEveryAction(t *testing.T) {
+	t.Parallel()
 	seen := map[string]bool{}
 	for _, capability := range chatCapabilities {
 		if capability.Summary == "" {

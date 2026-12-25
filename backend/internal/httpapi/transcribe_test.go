@@ -16,6 +16,7 @@ func (f *fakeTranscriber) Transcribe(_ context.Context, _ []byte, format string)
 }
 
 func TestTranscribeUsesConfiguredTranscriber(t *testing.T) {
+	t.Parallel()
 	transcriber := &fakeTranscriber{text: "hello"}
 	server := &Server{Transcriber: transcriber}
 	got, err := server.Transcribe(context.Background(), []byte("audio"), "ogg")

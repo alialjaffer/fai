@@ -14,6 +14,7 @@ import (
 )
 
 func TestTaskKindHierarchy(t *testing.T) {
+	t.Parallel()
 	st, err := lite.New(filepath.Join(t.TempDir(), "fai.db"))
 	if err != nil {
 		t.Fatal(err)

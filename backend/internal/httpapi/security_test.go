@@ -7,6 +7,7 @@ import (
 )
 
 func TestRejectNonPublicAddress(t *testing.T) {
+	t.Parallel()
 	blocked := []string{
 		"127.0.0.1:443",
 		"10.0.0.7:443",
@@ -32,6 +33,7 @@ func TestRejectNonPublicAddress(t *testing.T) {
 }
 
 func TestAttachmentsDirSize(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	if _, err := attachmentsDirSize(dir); err != nil {
 		t.Fatalf("empty dir: %v", err)

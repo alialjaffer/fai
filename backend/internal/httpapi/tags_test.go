@@ -8,6 +8,7 @@ import (
 )
 
 func TestTagsAreListedPerWorkspace(t *testing.T) {
+	t.Parallel()
 	_, server := newWorkspaceServer(t)
 
 	res := postJSON(t, server.URL+"/api/workspaces", `{"name":"Work","tag":"WRK"}`)
