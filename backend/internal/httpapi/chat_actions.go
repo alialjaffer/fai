@@ -154,6 +154,7 @@ func (s *Server) finishChat(ctx context.Context, rawReply string, now time.Time)
 
 	var pending []chatAction
 	var summaries []string
+	var questions []string
 	for _, action := range actions {
 		handler, known := chatActionHandlers[action.Type]
 		if !known {
@@ -172,17 +173,23 @@ func (s *Server) finishChat(ctx context.Context, rawReply string, now time.Time)
 			return ChatOutcome{}, err
 		}
 		if !ok {
-			outcome.Reply = text
-			return outcome, nil
+			questions = append(questions, text)
+			continue
 		}
 		pending = append(pending, prepared)
 		summaries = append(summaries, text)
 	}
 	if len(pending) == 0 {
+		if len(questions) > 0 {
+			outcome.Reply = strings.Join(questions, "\n\n")
+		}
 		return outcome, nil
 	}
 
 	outcome.Reply = confirmationText(reply, summaries)
+	if len(questions) > 0 {
+		outcome.Reply += "\n\n" + strings.Join(questions, "\n\n")
+	}
 	pendingAction := &PendingChatAction{
 		Type:    "batch",
 		Summary: outcome.Reply,

@@ -315,3 +315,41 @@ func TestChatTimerActions(t *testing.T) {
 		t.Fatalf("outcome = %#v, err = %v", outcome, err)
 	}
 }
+
+func TestFinishChatKeepsEarlierPreparedActionsWhenLaterNeedsClarification(t *testing.T) {
+	t.Parallel()
+	st := actionTestStore(t)
+	ctx := context.Background()
+	server := &Server{
+		Store: st,
+		AI: &fakeAI{reply: strings.Join([]string{
+			`Sure, let's handle both.`,
+			`ACTION: {"type":"create_task","title":"Buy milk"}`,
+			`ACTION: {"type":"move_task","task":"@MISSING-999","column":"Done"}`,
+		}, "\n")},
+	}
+
+	outcome, err := server.RunChat(ctx, []ai.ChatMessage{{Role: "user", Content: "create and move"}}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if outcome.Pending == nil {
+		t.Fatalf("pending = nil, reply = %q; earlier create_task was dropped", outcome.Reply)
+	}
+	if len(outcome.Pending.Actions) != 1 || outcome.Pending.Actions[0].Type != "create_task" || outcome.Pending.Actions[0].Title != "Buy milk" {
+		t.Fatalf("pending actions = %#v, want single create_task Buy milk", outcome.Pending.Actions)
+	}
+	if !strings.Contains(outcome.Reply, "Buy milk") || !strings.Contains(outcome.Reply, "could not find that task") {
+		t.Fatalf("reply = %q, want both pending action and clarification question", outcome.Reply)
+	}
+	if _, err := server.ConfirmChatAction(ctx, *outcome.Pending); err != nil {
+		t.Fatal(err)
+	}
+	listed, err := st.ListTasks(ctx, store.ListTasksParams{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(listed) != 1 || listed[0].Title != "Buy milk" {
+		t.Fatalf("tasks = %#v, want Buy milk", listed)
+	}
+}
