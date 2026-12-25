@@ -39,6 +39,10 @@ jobs:
         working-directory: backend
         run: go test ./...
 
+      - name: Build
+        working-directory: backend
+        run: go build ./...
+
   frontend:
     runs-on: arc-runner-fai
     steps:
