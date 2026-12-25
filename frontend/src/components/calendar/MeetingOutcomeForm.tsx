@@ -43,6 +43,7 @@ export function MeetingOutcomeForm({
   const [endsAt, setEndsAt] = useState('')
   const [savedOutcome, setSavedOutcome] = useState<MeetingOutcome | undefined>(outcome)
   const [suggestions, setSuggestions] = useState<(ExtractedTask & { selected: boolean })[]>([])
+  const [arcId, setArcId] = useState<number | null>(null)
   const refs = useRefPicker({ value: notes, onChange: setNotes })
 
   const extractTasks = useExtractTasksFromOutcome()
@@ -55,6 +56,7 @@ export function MeetingOutcomeForm({
     setEndsAt(outcome?.ends_at ? localInput(outcome.ends_at) : event?.end && !event.all_day ? localInput(event.end) : '')
     setSavedOutcome(outcome)
     setSuggestions([])
+    setArcId(null)
   }, [outcome, event])
 
   async function save(): Promise<MeetingOutcome | undefined> {
@@ -102,27 +104,38 @@ export function MeetingOutcomeForm({
 
   async function addSelected() {
     if (!savedOutcome) return
-    const selected = suggestions.filter((suggestion) => suggestion.selected)
+    const selected = suggestions.flatMap((suggestion, index) => (suggestion.selected ? [{ suggestion, index }] : []))
     if (!selected.length) return
     try {
-      const arc = await createTask.mutateAsync({
-        title: savedOutcome.title || 'Meeting summary',
-        board_id: boardId,
-        kind: 'arc',
-      })
-      for (const suggestion of selected) {
-        await createTask.mutateAsync({
-          title: suggestion.title,
-          mark_done: suggestion.suggested_done,
+      let parentId = arcId
+      if (parentId === null) {
+        const arc = await createTask.mutateAsync({
+          title: savedOutcome.title || 'Meeting summary',
           board_id: boardId,
-          due_date: suggestion.due_date,
-          kind: 'task',
-          parent_task_id: arc.id,
-          steps: suggestion.steps,
+          kind: 'arc',
         })
+        parentId = arc.id
+        setArcId(parentId)
       }
-      toast.success(`Added ${selected.length} tasks to "${arc.title}"`)
-      setSuggestions([])
+      const results = await Promise.allSettled(
+        selected.map(({ suggestion }) =>
+          createTask.mutateAsync({
+            title: suggestion.title,
+            mark_done: suggestion.suggested_done,
+            board_id: boardId,
+            due_date: suggestion.due_date,
+            kind: 'task',
+            parent_task_id: parentId,
+            steps: suggestion.steps,
+          }),
+        ),
+      )
+      const created = new Set(selected.filter((_, i) => results[i].status === 'fulfilled').map(({ index }) => index))
+      setSuggestions((current) => current.filter((_, index) => !created.has(index)))
+      const failed = results.find((result) => result.status === 'rejected')
+      if (failed) throw failed.reason
+      setArcId(null)
+      toast.success(`Added ${selected.length} tasks to "${savedOutcome.title || 'Meeting summary'}"`)
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Could not add tasks')
     }
