@@ -70,6 +70,7 @@ type Store interface {
 	UpdateBoard(ctx context.Context, id int64, name string) (Board, error)
 	DeleteBoard(ctx context.Context, id int64) error
 	ListColumnsByBoard(ctx context.Context, boardID int64) ([]BoardColumn, error)
+	ListAllColumns(ctx context.Context) ([]BoardColumn, error)
 	CreateColumn(ctx context.Context, boardID int64, name string, position int32, isDone bool) (BoardColumn, error)
 	UpdateColumn(ctx context.Context, boardID, id int64, name string, isDone bool) (BoardColumn, error)
 	ReorderColumns(ctx context.Context, boardID int64, ids []int64) ([]BoardColumn, error)

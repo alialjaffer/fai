@@ -91,6 +91,18 @@ func (s *Store) ListColumnsByBoard(ctx context.Context, boardID int64) ([]store.
 	return out, nil
 }
 
+func (s *Store) ListAllColumns(ctx context.Context) ([]store.BoardColumn, error) {
+	rows, err := s.q.ListAllColumns(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]store.BoardColumn, len(rows))
+	for i, r := range rows {
+		out[i] = toColumn(r)
+	}
+	return out, nil
+}
+
 func (s *Store) CreateColumn(ctx context.Context, boardID int64, name string, position int32, isDone bool) (store.BoardColumn, error) {
 	c, err := s.q.CreateColumn(ctx, sqlc.CreateColumnParams{
 		BoardID: boardID, Name: name, Position: position, IsDone: isDone,

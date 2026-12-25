@@ -52,6 +52,7 @@ type Querier interface {
 	GetReminder(ctx context.Context, id int64) (Reminder, error)
 	GetRunningEntry(ctx context.Context) (TaskTimeEntry, error)
 	GetTask(ctx context.Context, id int64) (GetTaskRow, error)
+	ListAllColumns(ctx context.Context) ([]BoardColumn, error)
 	ListAttachmentsByNote(ctx context.Context, dollar_1 int64) ([]Attachment, error)
 	ListAttachmentsByTask(ctx context.Context, dollar_1 int64) ([]Attachment, error)
 	ListBacklinks(ctx context.Context, arg ListBacklinksParams) ([]ListBacklinksRow, error)

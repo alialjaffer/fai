@@ -64,6 +64,40 @@ func (q *Queries) CreateColumn(ctx context.Context, arg CreateColumnParams) (Boa
 	return i, err
 }
 
+const listAllColumns = `-- name: ListAllColumns :many
+SELECT id, board_id, name, position, is_done, created_at FROM board_columns ORDER BY board_id, position
+`
+
+func (q *Queries) ListAllColumns(ctx context.Context) ([]BoardColumn, error) {
+	rows, err := q.db.QueryContext(ctx, listAllColumns)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []BoardColumn
+	for rows.Next() {
+		var i BoardColumn
+		if err := rows.Scan(
+			&i.ID,
+			&i.BoardID,
+			&i.Name,
+			&i.Position,
+			&i.IsDone,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listBoards = `-- name: ListBoards :many
 SELECT id, name, workspace_id, created_at FROM boards
 WHERE CAST(?1 AS INTEGER) IS NULL OR workspace_id = ?1
