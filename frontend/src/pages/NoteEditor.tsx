@@ -16,7 +16,7 @@ export function NoteEditor() {
   const noteId = Number(id)
   const navigate = useNavigate()
   const { data } = useNote(noteId)
-  const updateNote = useUpdateNote()
+  const { mutate: saveNote } = useUpdateNote()
   const deleteNote = useDeleteNote()
   const { resolvedTheme } = useTheme()
 
@@ -42,7 +42,7 @@ export function NoteEditor() {
     if (title === lastSaved.current.title && body === lastSaved.current.body) return
     setSaveState('saving')
     const id = setTimeout(() => {
-      updateNote.mutate(
+      saveNote(
         { id: noteId, title, body_md: body },
         {
           onSuccess: () => {
@@ -54,7 +54,7 @@ export function NoteEditor() {
       )
     }, 700)
     return () => clearTimeout(id)
-  }, [title, body, noteId, updateNote])
+  }, [title, body, noteId, saveNote])
 
   useEffect(() => {
     if (saveState !== 'saving') return
