@@ -665,6 +665,53 @@ func TestJiraImportStatusReportsConfiguration(t *testing.T) {
 	}
 }
 
+func TestJiraImportDoesNotLinkIssueToItself(t *testing.T) {
+	t.Parallel()
+	st, err := lite.New(filepath.Join(t.TempDir(), "fai.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+
+	searchBody := `{"issues":[
+	  {"key":"DEV-1","fields":{"summary":"First","status":{"name":"To Do"},
+	    "description":"Blocks DEV-2"}},
+	  {"key":"DEV-2","fields":{"summary":"Second","status":{"name":"To Do"},
+	    "description":"Mentions DEV-2 itself"}}
+	],"isLast":true}`
+	jiraServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch {
+		case r.URL.Path == "/rest/api/3/search/jql":
+			w.Write([]byte(searchBody))
+		case strings.HasSuffix(r.URL.Path, "/comment"):
+			w.Write([]byte(`{"comments":[],"total":0}`))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer jiraServer.Close()
+
+	server := httptest.NewServer(NewRouter(&Server{
+		Store:              st,
+		Jira:               jira.New(jiraServer.URL, "me@example.com", "token"),
+		JiraDefaultProject: "DEV",
+	}))
+	defer server.Close()
+
+	waitJiraImport(t, server, `{"board_id":1}`)
+
+	tasks, err := st.ListTasks(context.Background(), store.ListTasksParams{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, task := range tasks {
+		if task.Title == "Second" && task.DescriptionMd != "Mentions DEV-2 itself" {
+			t.Errorf("description = %q, want the self mention left as written", task.DescriptionMd)
+		}
+	}
+}
+
 type boardColumnsFailStore struct {
 	store.Store
 	err error

@@ -517,16 +517,20 @@ func (s *Server) runJiraImport(ctx context.Context, body jiraImportBody, run *ji
 	// All links exist by now, so descriptions can reference issues imported
 	// in the same run.
 	var selfID int64
-	refByKey := map[string]string{}
+	refByKey := map[string]*store.TaskRef{}
 	resolveMention := func(key string) (string, bool) {
-		if ref, seen := refByKey[key]; seen {
-			return ref, true
+		target, seen := refByKey[key]
+		if !seen {
+			var err error
+			target, err = s.Store.GetJiraTaskRef(ctx, key)
+			if err != nil {
+				return "", false
+			}
+			refByKey[key] = target
 		}
-		target, err := s.Store.GetJiraTaskRef(ctx, key)
-		if err != nil || target == nil || target.ID == selfID {
+		if target == nil || target.ID == selfID {
 			return "", false
 		}
-		refByKey[key] = target.Ref
 		return target.Ref, true
 	}
 	linked := 0
